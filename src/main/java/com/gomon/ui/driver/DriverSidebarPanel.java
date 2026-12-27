@@ -22,6 +22,14 @@ public class DriverSidebarPanel extends JPanel {
         private static final Color ONLINE_BORDER = new Color(55, 75, 130);
 
         // =========================================================
+        // NAVIGATION
+        // =========================================================
+
+        private SidebarListener sidebarListener;
+
+        private MenuButton selectedMenu;
+
+        // =========================================================
         // CONSTRUCTOR
         // =========================================================
 
@@ -32,6 +40,9 @@ public class DriverSidebarPanel extends JPanel {
 
                 setMinimumSize(
                                 new Dimension(268, 0));
+
+                setMaximumSize(
+                                new Dimension(268, Integer.MAX_VALUE));
 
                 setBackground(
                                 SIDEBAR_COLOR);
@@ -86,10 +97,6 @@ public class DriverSidebarPanel extends JPanel {
                                                 15,
                                                 20));
 
-                // -----------------------------------------------------
-                // GOMON
-                // -----------------------------------------------------
-
                 JLabel title = new JLabel("GOMON");
 
                 title.setFont(
@@ -103,10 +110,6 @@ public class DriverSidebarPanel extends JPanel {
 
                 title.setAlignmentX(
                                 Component.CENTER_ALIGNMENT);
-
-                // -----------------------------------------------------
-                // SUBTITLE
-                // -----------------------------------------------------
 
                 JLabel subtitle = new JLabel(
                                 "Ride For Everyone");
@@ -204,6 +207,28 @@ public class DriverSidebarPanel extends JPanel {
 
                 dashboard.setSelectedMenu(true);
 
+                selectedMenu = dashboard;
+
+                // =====================================================
+                // NAVIGATION TRIGGERS
+                // =====================================================
+
+                addNavigation(
+                                dashboard,
+                                SidebarPage.DASHBOARD);
+
+                addNavigation(
+                                rideRequests,
+                                SidebarPage.RIDE_REQUESTS);
+
+                addNavigation(
+                                activeRide,
+                                SidebarPage.ACTIVE_RIDE);
+
+                addNavigation(
+                                rideHistory,
+                                SidebarPage.RIDE_HISTORY);
+
                 // =====================================================
                 // ADD ITEMS
                 // =====================================================
@@ -240,9 +265,9 @@ public class DriverSidebarPanel extends JPanel {
                                 menu,
                                 settings);
 
-                // -----------------------------------------------------
+                // =====================================================
                 // LOGOUT
-                // -----------------------------------------------------
+                // =====================================================
 
                 menu.add(
                                 Box.createVerticalStrut(4));
@@ -262,6 +287,59 @@ public class DriverSidebarPanel extends JPanel {
         }
 
         // =========================================================
+        // ADD NAVIGATION
+        // =========================================================
+
+        private void addNavigation(
+                        MenuButton button,
+                        SidebarPage page) {
+
+                button.addMouseListener(
+                                new MouseAdapter() {
+
+                                        @Override
+                                        public void mouseClicked(
+                                                        MouseEvent e) {
+
+                                                // -----------------------------------------
+                                                // Ignore non-left clicks
+                                                // -----------------------------------------
+
+                                                if (!SwingUtilities.isLeftMouseButton(e)) {
+
+                                                        return;
+                                                }
+
+                                                // -----------------------------------------
+                                                // Change selected menu
+                                                // -----------------------------------------
+
+                                                if (selectedMenu != null &&
+                                                                selectedMenu != button) {
+
+                                                        selectedMenu.setSelectedMenu(
+                                                                        false);
+                                                }
+
+                                                button.setSelectedMenu(
+                                                                true);
+
+                                                selectedMenu = button;
+
+                                                // -----------------------------------------
+                                                // Send navigation event
+                                                // -----------------------------------------
+
+                                                if (sidebarListener != null) {
+
+                                                        sidebarListener.onPageSelected(
+                                                                        page);
+                                                }
+                                        }
+                                });
+        }
+
+        // =========================================================
         // ADD MENU ITEM
         // =========================================================
 
@@ -276,6 +354,49 @@ public class DriverSidebarPanel extends JPanel {
 
                 menu.add(
                                 Box.createVerticalStrut(2));
+        }
+
+        // =========================================================
+        // SIDEBAR LISTENER
+        // =========================================================
+
+        public void setSidebarListener(
+                        SidebarListener listener) {
+
+                this.sidebarListener = listener;
+        }
+
+        // =========================================================
+        // PAGE ENUM
+        // =========================================================
+
+        public enum SidebarPage {
+
+                DASHBOARD,
+
+                RIDE_REQUESTS,
+
+                ACTIVE_RIDE,
+
+                RIDE_HISTORY,
+
+                EARNINGS,
+
+                RATINGS,
+
+                HELP_SUPPORT,
+
+                SETTINGS
+        }
+
+        // =========================================================
+        // LISTENER INTERFACE
+        // =========================================================
+
+        public interface SidebarListener {
+
+                void onPageSelected(
+                                SidebarPage page);
         }
 
         // =========================================================
@@ -309,8 +430,7 @@ public class DriverSidebarPanel extends JPanel {
                 online.setAlignmentX(
                                 Component.CENTER_ALIGNMENT);
 
-                bottom.add(
-                                online);
+                bottom.add(online);
 
                 bottom.add(
                                 Box.createVerticalStrut(8));
@@ -324,8 +444,7 @@ public class DriverSidebarPanel extends JPanel {
                 refer.setAlignmentX(
                                 Component.CENTER_ALIGNMENT);
 
-                bottom.add(
-                                refer);
+                bottom.add(refer);
 
                 return bottom;
         }
@@ -367,10 +486,6 @@ public class DriverSidebarPanel extends JPanel {
                                                                 0,
                                                                 18)));
 
-                // -----------------------------------------------------
-                // ICON
-                // -----------------------------------------------------
-
                 JLabel icon = new JLabel("⏻");
 
                 icon.setFont(
@@ -384,10 +499,6 @@ public class DriverSidebarPanel extends JPanel {
                                                 0,
                                                 235,
                                                 150));
-
-                // -----------------------------------------------------
-                // TEXT
-                // -----------------------------------------------------
 
                 JLabel text = new JLabel(
                                 "Go Online");
@@ -434,12 +545,19 @@ public class DriverSidebarPanel extends JPanel {
                                                         MouseEvent e) {
 
                                                 panel.setOpaque(false);
+
                                                 panel.repaint();
                                         }
 
                                         @Override
                                         public void mouseClicked(
                                                         MouseEvent e) {
+
+                                                if (!SwingUtilities
+                                                                .isLeftMouseButton(e)) {
+
+                                                        return;
+                                                }
 
                                                 JOptionPane.showMessageDialog(
                                                                 panel,
@@ -490,9 +608,9 @@ public class DriverSidebarPanel extends JPanel {
                                                 card,
                                                 BoxLayout.Y_AXIS));
 
-                // -----------------------------------------------------
+                // =====================================================
                 // TITLE
-                // -----------------------------------------------------
+                // =====================================================
 
                 JLabel title = new JLabel(
                                 "Refer & Earn");
@@ -509,9 +627,9 @@ public class DriverSidebarPanel extends JPanel {
                 title.setAlignmentX(
                                 Component.LEFT_ALIGNMENT);
 
-                // -----------------------------------------------------
+                // =====================================================
                 // DESCRIPTION
-                // -----------------------------------------------------
+                // =====================================================
 
                 JLabel line1 = new JLabel(
                                 "Refer a driver and earn");
@@ -543,9 +661,9 @@ public class DriverSidebarPanel extends JPanel {
                 line2.setAlignmentX(
                                 Component.LEFT_ALIGNMENT);
 
-                // -----------------------------------------------------
+                // =====================================================
                 // BUTTON
-                // -----------------------------------------------------
+                // =====================================================
 
                 JButton referButton = new JButton(
                                 "Refer Now");
@@ -604,8 +722,7 @@ public class DriverSidebarPanel extends JPanel {
                 card.add(
                                 Box.createVerticalGlue());
 
-                card.add(
-                                referButton);
+                card.add(referButton);
 
                 // =====================================================
                 // HOVER

@@ -1,131 +1,374 @@
 package com.gomon.ui.driver.panels;
 
 import java.awt.*;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+
+import org.openstreetmap.gui.jmapviewer.Coordinate;
+import org.openstreetmap.gui.jmapviewer.JMapViewer;
 
 import com.gomon.ui.components.ShadowCard;
 
 public class RouteMapPanel extends ShadowCard {
 
-    public RouteMapPanel() {
+        private JMapViewer map;
 
-        setLayout(new BorderLayout());
-        setCardColor(Color.WHITE);
+        // =========================================================
+        // DEFAULT DHAKA LOCATION
+        // =========================================================
 
-        JPanel root = new JPanel(new BorderLayout(0, 18));
-        root.setOpaque(false);
-        root.setBorder(new EmptyBorder(18,18,18,18));
+        private static final double DEFAULT_LATITUDE = 23.8103;
+        private static final double DEFAULT_LONGITUDE = 90.4125;
 
-        //-------------------------------------------------
-        // Title
-        //-------------------------------------------------
+        public RouteMapPanel() {
 
-        JLabel title = new JLabel("Live Route Map");
+                // =========================================================
+                // CARD
+                // =========================================================
 
-        title.setFont(new Font("Segoe UI",Font.BOLD,20));
+                setLayout(new BorderLayout());
 
-        root.add(title,BorderLayout.NORTH);
+                setCardColor(Color.WHITE);
 
-        //-------------------------------------------------
-        // Map Area
-        //-------------------------------------------------
+                // Fixed height so map does not become unnecessarily huge
+                setPreferredSize(
+                                new Dimension(
+                                                760,
+                                                625));
 
-        JPanel map = new JPanel(new BorderLayout());
+                setMinimumSize(
+                                new Dimension(
+                                                500,
+                                                500));
 
-        map.setPreferredSize(new Dimension(760,460));
+                // =========================================================
+                // ROOT
+                // =========================================================
 
-        map.setBackground(new Color(242,245,250));
+                JPanel root = new JPanel(
+                                new BorderLayout(
+                                                0,
+                                                15));
 
-        map.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(
-                        new Color(225,225,225)),
-                new EmptyBorder(10,10,10,10)));
+                root.setOpaque(false);
 
-        JLabel placeholder = new JLabel(
-                "<html><center><h2>Google Map</h2><br>Route Preview</center></html>",
-                SwingConstants.CENTER);
+                root.setBorder(
+                                new EmptyBorder(
+                                                18,
+                                                18,
+                                                18,
+                                                18));
 
-        placeholder.setFont(new Font("Segoe UI",Font.PLAIN,20));
+                // =========================================================
+                // HEADER
+                // =========================================================
 
-        placeholder.setForeground(Color.GRAY);
+                JPanel header = new JPanel(
+                                new BorderLayout());
 
-        map.add(placeholder,BorderLayout.CENTER);
+                header.setOpaque(false);
 
-        root.add(map,BorderLayout.CENTER);
+                JLabel title = new JLabel(
+                                "Live Route Map");
 
-        //-------------------------------------------------
-        // Bottom Details
-        //-------------------------------------------------
+                title.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                20));
 
-        JPanel bottom = new JPanel(new GridLayout(1,5,10,0));
+                title.setForeground(
+                                new Color(
+                                                35,
+                                                35,
+                                                35));
 
-        bottom.setOpaque(false);
+                JLabel status = new JLabel(
+                                "● Online");
 
-        bottom.add(createCard("📍","Pickup","Mirpur DOHS"));
+                status.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                13));
 
-        bottom.add(createCard("🏁","Drop","Banani"));
+                status.setForeground(
+                                new Color(
+                                                34,
+                                                197,
+                                                94));
 
-        bottom.add(createCard("💵","Payment","Cash"));
+                header.add(
+                                title,
+                                BorderLayout.WEST);
 
-        bottom.add(createCard("📏","Distance","8.5 km"));
+                header.add(
+                                status,
+                                BorderLayout.EAST);
 
-        bottom.add(createCard("⏱","ETA","18 min"));
+                // =========================================================
+                // REAL STREET MAP
+                // =========================================================
 
-        root.add(bottom,BorderLayout.SOUTH);
+                map = new JMapViewer();
 
-        add(root,BorderLayout.CENTER);
+                map.setBorder(
+                                BorderFactory.createLineBorder(
+                                                new Color(
+                                                                220,
+                                                                225,
+                                                                230)));
 
-    }
+                // Map size
+                map.setPreferredSize(
+                                new Dimension(
+                                                700,
+                                                430));
 
-    //---------------------------------------------------------
+                map.setMinimumSize(
+                                new Dimension(
+                                                400,
+                                                300));
 
-    private JPanel createCard(String icon,
-                              String title,
-                              String value){
+                // Do not wrap the world horizontally
+                map.setScrollWrapEnabled(false);
 
-        JPanel card=new JPanel();
+                // =========================================================
+                // DHAKA DEFAULT POSITION
+                // =========================================================
 
-        card.setBackground(new Color(248,249,252));
+                Coordinate dhaka = new Coordinate(
+                                DEFAULT_LATITUDE,
+                                DEFAULT_LONGITUDE);
 
-        card.setBorder(BorderFactory.createLineBorder(
-                new Color(230,230,230)));
+                map.setDisplayPosition(
+                                dhaka,
+                                12);
 
-        card.setLayout(new BoxLayout(card,BoxLayout.Y_AXIS));
+                // =========================================================
+                // BOTTOM INFORMATION
+                // =========================================================
 
-        card.setPreferredSize(new Dimension(120,85));
+                JPanel bottom = new JPanel(
+                                new GridLayout(
+                                                1,
+                                                5,
+                                                10,
+                                                0));
 
-        card.setBorder(new EmptyBorder(12,12,12,12));
+                bottom.setOpaque(false);
 
-        JLabel iconLabel=new JLabel(icon);
+                bottom.setPreferredSize(
+                                new Dimension(
+                                                0,
+                                                82));
 
-        iconLabel.setFont(new Font("Segoe UI Emoji",Font.PLAIN,18));
+                // Pickup
+                bottom.add(
+                                createCard(
+                                                "📍",
+                                                "Pickup",
+                                                "Mirpur DOHS"));
 
-        JLabel titleLabel=new JLabel(title);
+                // Drop
+                bottom.add(
+                                createCard(
+                                                "🏁",
+                                                "Drop",
+                                                "Banani"));
 
-        titleLabel.setForeground(Color.GRAY);
+                // Payment
+                bottom.add(
+                                createCard(
+                                                "💵",
+                                                "Payment",
+                                                "Cash"));
 
-        titleLabel.setFont(new Font("Segoe UI",Font.PLAIN,12));
+                // Distance
+                bottom.add(
+                                createCard(
+                                                "📏",
+                                                "Distance",
+                                                "8.5 km"));
 
-        JLabel valueLabel=new JLabel(value);
+                // ETA
+                bottom.add(
+                                createCard(
+                                                "⏱",
+                                                "ETA",
+                                                "18 min"));
 
-        valueLabel.setFont(new Font("Segoe UI",Font.BOLD,14));
+                // =========================================================
+                // ADD COMPONENTS
+                // =========================================================
 
-        valueLabel.setForeground(new Color(35,35,35));
+                root.add(
+                                header,
+                                BorderLayout.NORTH);
 
-        card.add(iconLabel);
+                root.add(
+                                map,
+                                BorderLayout.CENTER);
 
-        card.add(Box.createVerticalStrut(6));
+                root.add(
+                                bottom,
+                                BorderLayout.SOUTH);
 
-        card.add(titleLabel);
+                add(
+                                root,
+                                BorderLayout.CENTER);
+        }
 
-        card.add(Box.createVerticalStrut(5));
+        // =========================================================
+        // INFORMATION CARD
+        // =========================================================
 
-        card.add(valueLabel);
+        private JPanel createCard(
+                        String icon,
+                        String title,
+                        String value) {
 
-        return card;
+                JPanel card = new JPanel();
 
-    }
+                card.setBackground(
+                                new Color(
+                                                248,
+                                                249,
+                                                252));
 
+                card.setLayout(
+                                new BoxLayout(
+                                                card,
+                                                BoxLayout.Y_AXIS));
+
+                card.setBorder(
+                                BorderFactory.createCompoundBorder(
+                                                BorderFactory.createLineBorder(
+                                                                new Color(
+                                                                                230,
+                                                                                230,
+                                                                                230)),
+                                                new EmptyBorder(
+                                                                8,
+                                                                10,
+                                                                8,
+                                                                10)));
+
+                // =====================================================
+                // ICON
+                // =====================================================
+
+                JLabel iconLabel = new JLabel(
+                                icon);
+
+                iconLabel.setFont(
+                                new Font(
+                                                "Segoe UI Emoji",
+                                                Font.PLAIN,
+                                                17));
+
+                // =====================================================
+                // TITLE
+                // =====================================================
+
+                JLabel titleLabel = new JLabel(
+                                title);
+
+                titleLabel.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                11));
+
+                titleLabel.setForeground(
+                                new Color(
+                                                120,
+                                                120,
+                                                120));
+
+                // =====================================================
+                // VALUE
+                // =====================================================
+
+                JLabel valueLabel = new JLabel(
+                                value);
+
+                valueLabel.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                13));
+
+                valueLabel.setForeground(
+                                new Color(
+                                                35,
+                                                35,
+                                                35));
+
+                // =====================================================
+                // ADD
+                // =====================================================
+
+                card.add(
+                                iconLabel);
+
+                card.add(
+                                Box.createVerticalStrut(
+                                                3));
+
+                card.add(
+                                titleLabel);
+
+                card.add(
+                                Box.createVerticalStrut(
+                                                3));
+
+                card.add(
+                                valueLabel);
+
+                return card;
+        }
+
+        // =========================================================
+        // GET MAP
+        // =========================================================
+
+        public JMapViewer getMap() {
+
+                return map;
+        }
+
+        // =========================================================
+        // SET MAP LOCATION
+        // =========================================================
+
+        public void setMapLocation(
+                        double latitude,
+                        double longitude,
+                        int zoom) {
+
+                if (map == null) {
+                        return;
+                }
+
+                Coordinate coordinate = new Coordinate(
+                                latitude,
+                                longitude);
+
+                map.setDisplayPosition(
+                                coordinate,
+                                zoom);
+        }
+
+        // =========================================================
+        // SHOW DHAKA
+        // =========================================================
+
+        public void showDhaka() {
+
+                setMapLocation(
+                                DEFAULT_LATITUDE,
+                                DEFAULT_LONGITUDE,
+                                12);
+        }
 }

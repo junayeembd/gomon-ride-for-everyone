@@ -280,7 +280,11 @@ public class ResetPasswordPage extends JFrame {
 
                         JOptionPane.showMessageDialog(
                                         this,
-                                        "Password Reset Failed!");
+                                        "Password reset could not be completed.\n"
+                                                        + "Your OTP may have expired or already been used.\n"
+                                                        + "Please request a new OTP.",
+                                        "Password Reset Failed",
+                                        JOptionPane.ERROR_MESSAGE);
 
                 }
 

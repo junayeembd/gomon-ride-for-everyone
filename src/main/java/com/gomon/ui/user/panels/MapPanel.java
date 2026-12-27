@@ -1,101 +1,232 @@
 package com.gomon.ui.user.panels;
 
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
+
+import org.openstreetmap.gui.jmapviewer.JMapViewer;
+import org.openstreetmap.gui.jmapviewer.Coordinate;
 
 import com.gomon.ui.components.ShadowCard;
 
 public class MapPanel extends ShadowCard {
 
-    private JPanel mapContainer;
+        private JMapViewer map;
 
-    public MapPanel() {
+        // Default location: Dhaka
+        private static final double DEFAULT_LATITUDE = 23.8103;
+        private static final double DEFAULT_LONGITUDE = 90.4125;
 
-        setLayout(new BorderLayout());
-        setCardColor(Color.WHITE);
+        public MapPanel() {
 
-        JPanel root = new JPanel(new BorderLayout(0, 15));
-        root.setOpaque(false);
-        root.setBorder(new EmptyBorder(20, 20, 20, 20));
+                // Fixed dashboard card height; width remains responsive.
+                setPreferredSize(new Dimension(500, 430));
+                setMinimumSize(new Dimension(360, 430));
+                setMaximumSize(new Dimension(Integer.MAX_VALUE, 430));
 
-        // -------------------------
-        // Header
-        // -------------------------
+                setLayout(new BorderLayout());
+                setCardColor(Color.WHITE);
 
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
+                // =========================================================
+                // ROOT
+                // =========================================================
 
-        JLabel title = new JLabel("Live Ride Map");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 20));
+                JPanel root = new JPanel(new BorderLayout(0, 15));
+                root.setOpaque(false);
 
-        JLabel status = new JLabel("● Online");
-        status.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        status.setForeground(new Color(34, 197, 94));
+                root.setBorder(
+                                new EmptyBorder(
+                                                16,
+                                                16,
+                                                14,
+                                                16));
 
-        header.add(title, BorderLayout.WEST);
-        header.add(status, BorderLayout.EAST);
+                // =========================================================
+                // HEADER
+                // =========================================================
 
-        // -------------------------
-        // Map Area
-        // -------------------------
+                JPanel header = new JPanel(new BorderLayout());
+                header.setOpaque(false);
 
-        mapContainer = new JPanel(new BorderLayout());
-        mapContainer.setBackground(new Color(238, 241, 247));
-        mapContainer.setBorder(BorderFactory.createLineBorder(
-                new Color(220, 225, 230)));
+                JLabel title = new JLabel("Live Ride Map");
 
-        JPanel center = new JPanel();
-        center.setOpaque(false);
-        center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
+                title.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                20));
 
-        JLabel icon = new JLabel("🗺");
-        icon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 70));
-        icon.setAlignmentX(Component.CENTER_ALIGNMENT);
+                JLabel status = new JLabel("● Online");
 
-        JLabel text = new JLabel("Interactive Map");
-        text.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        text.setAlignmentX(Component.CENTER_ALIGNMENT);
+                status.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                13));
 
-        JLabel sub = new JLabel("OpenStreetMap / Google Map will appear here");
-        sub.setForeground(new Color(120, 120, 120));
-        sub.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        sub.setAlignmentX(Component.CENTER_ALIGNMENT);
+                status.setForeground(
+                                new Color(
+                                                34,
+                                                197,
+                                                94));
 
-        center.add(Box.createVerticalGlue());
-        center.add(icon);
-        center.add(Box.createVerticalStrut(15));
-        center.add(text);
-        center.add(Box.createVerticalStrut(8));
-        center.add(sub);
-        center.add(Box.createVerticalGlue());
+                header.add(
+                                title,
+                                BorderLayout.WEST);
 
-        mapContainer.add(center, BorderLayout.CENTER);
+                header.add(
+                                status,
+                                BorderLayout.EAST);
 
-        // -------------------------
-        // Bottom
-        // -------------------------
+                // =========================================================
+                // MAP
+                // =========================================================
 
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        bottom.setOpaque(false);
+                map = new JMapViewer();
 
-        JLabel location = new JLabel("📍 Current Location : Dhaka");
+                map.setBorder(
+                                BorderFactory.createLineBorder(
+                                                new Color(
+                                                                220,
+                                                                225,
+                                                                230)));
 
-        location.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+                // Map fills the available center area; do not force a
+                // 450px height because the dashboard card itself is 430px.
+                map.setPreferredSize(
+                                new Dimension(
+                                                400,
+                                                300));
 
-        bottom.add(location);
+                map.setMinimumSize(
+                                new Dimension(
+                                                260,
+                                                220));
 
-        // -------------------------
+                // Enable map controls
+                map.setScrollWrapEnabled(false);
 
-        root.add(header, BorderLayout.NORTH);
-        root.add(mapContainer, BorderLayout.CENTER);
-        root.add(bottom, BorderLayout.SOUTH);
+                // =========================================================
+                // DEFAULT MAP LOCATION
+                // =========================================================
 
-        add(root, BorderLayout.CENTER);
-    }
+                Coordinate dhaka = new Coordinate(
+                                DEFAULT_LATITUDE,
+                                DEFAULT_LONGITUDE);
 
-    public JPanel getMapContainer() {
-        return mapContainer;
-    }
+                map.setDisplayPosition(
+                                dhaka,
+                                12);
+
+                // =========================================================
+                // BOTTOM LOCATION INFO
+                // =========================================================
+
+                JPanel bottom = new JPanel(
+                                new FlowLayout(
+                                                FlowLayout.LEFT,
+                                                8,
+                                                0));
+
+                bottom.setPreferredSize(
+                                new Dimension(300, 28));
+
+                bottom.setMinimumSize(
+                                new Dimension(200, 28));
+
+                bottom.setMaximumSize(
+                                new Dimension(Integer.MAX_VALUE, 28));
+
+                bottom.setOpaque(false);
+
+                JLabel locationIcon = new JLabel("📍");
+
+                locationIcon.setFont(
+                                new Font(
+                                                "Segoe UI Emoji",
+                                                Font.PLAIN,
+                                                16));
+
+                JLabel location = new JLabel(
+                                "Current Location : Dhaka");
+
+                location.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                13));
+
+                bottom.add(locationIcon);
+                bottom.add(location);
+
+                // =========================================================
+                // ROOT ADD
+                // =========================================================
+
+                root.add(
+                                header,
+                                BorderLayout.NORTH);
+
+                root.add(
+                                map,
+                                BorderLayout.CENTER);
+
+                root.add(
+                                bottom,
+                                BorderLayout.SOUTH);
+
+                add(
+                                root,
+                                BorderLayout.CENTER);
+        }
+
+        // =============================================================
+        // GET MAP
+        // =============================================================
+
+        public JMapViewer getMap() {
+
+                return map;
+        }
+
+        // =============================================================
+        // SET MAP LOCATION
+        // =============================================================
+
+        public void setMapLocation(
+                        double latitude,
+                        double longitude,
+                        int zoom) {
+
+                Coordinate coordinate = new Coordinate(
+                                latitude,
+                                longitude);
+
+                map.setDisplayPosition(
+                                coordinate,
+                                zoom);
+        }
+
+        // =============================================================
+        // DEFAULT DHAKA LOCATION
+        // =============================================================
+
+        public void showDhaka() {
+
+                setMapLocation(
+                                DEFAULT_LATITUDE,
+                                DEFAULT_LONGITUDE,
+                                12);
+        }
 }

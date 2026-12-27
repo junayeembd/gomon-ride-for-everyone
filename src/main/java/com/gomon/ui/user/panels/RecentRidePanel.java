@@ -2,205 +2,727 @@ package com.gomon.ui.user.panels;
 
 import java.awt.*;
 import java.awt.event.*;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
+import com.gomon.model.RideSummary;
 import com.gomon.ui.components.ShadowCard;
 
 public class RecentRidePanel extends ShadowCard {
 
+        private final JPanel list;
+        private final JLabel emptyLabel;
+
+        // Action supplied by UserDashboard
+        private Runnable viewAllAction;
+
+        private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern(
+                        "dd MMM yyyy • hh:mm a");
+
+        // =========================================================
+        // SIZE
+        // =========================================================
+
+        private static final int PANEL_WIDTH = 390;
+        private static final int PANEL_HEIGHT = 220;
+
+        // =========================================================
+        // CONSTRUCTOR
+        // =========================================================
+
         public RecentRidePanel() {
 
                 setLayout(new BorderLayout());
+
                 setCardColor(Color.WHITE);
 
-                JPanel root = new JPanel(new BorderLayout(0, 15));
+                // -----------------------------------------------------
+                // Fixed / controlled height
+                // -----------------------------------------------------
+
+                setPreferredSize(
+                                new Dimension(
+                                                PANEL_WIDTH,
+                                                PANEL_HEIGHT));
+
+                setMinimumSize(
+                                new Dimension(
+                                                280,
+                                                PANEL_HEIGHT));
+
+                setMaximumSize(
+                                new Dimension(
+                                                Integer.MAX_VALUE,
+                                                PANEL_HEIGHT));
+
+                setAlignmentY(
+                                Component.TOP_ALIGNMENT);
+
+                // =====================================================
+                // ROOT
+                // =====================================================
+
+                JPanel root = new JPanel(
+                                new BorderLayout(
+                                                0,
+                                                10));
+
                 root.setOpaque(false);
-                root.setBorder(new EmptyBorder(20, 20, 20, 20));
 
-                // ----------------------------------
-                // Header
-                // ----------------------------------
+                root.setBorder(
+                                new EmptyBorder(
+                                                16,
+                                                16,
+                                                16,
+                                                16));
 
-                JPanel header = new JPanel(new BorderLayout());
+                // =====================================================
+                // HEADER
+                // =====================================================
+
+                JPanel header = new JPanel(
+                                new BorderLayout());
+
                 header.setOpaque(false);
 
-                JLabel title = new JLabel("Recent Rides");
-                title.setFont(new Font("Segoe UI", Font.BOLD, 20));
+                // -----------------------------------------------------
+                // Title
+                // -----------------------------------------------------
 
-                JLabel viewAll = new JLabel("View All");
-                viewAll.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                viewAll.setForeground(new Color(98, 71, 255));
-                viewAll.setFont(new Font("Segoe UI", Font.BOLD, 12));
+                JLabel title = new JLabel(
+                                "Recent Rides");
 
-                header.add(title, BorderLayout.WEST);
-                header.add(viewAll, BorderLayout.EAST);
+                title.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                20));
 
-                // ----------------------------------
-                // Ride List
-                // ----------------------------------
+                title.setForeground(
+                                new Color(
+                                                35,
+                                                35,
+                                                35));
 
-                JPanel list = new JPanel();
+                // -----------------------------------------------------
+                // View All
+                // -----------------------------------------------------
+
+                JLabel viewAll = new JLabel(
+                                "View All");
+
+                viewAll.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                12));
+
+                viewAll.setForeground(
+                                new Color(
+                                                98,
+                                                71,
+                                                255));
+
+                viewAll.setCursor(
+                                Cursor.getPredefinedCursor(
+                                                Cursor.HAND_CURSOR));
+
+                // =====================================================
+                // VIEW ALL CLICK
+                // =====================================================
+
+                viewAll.addMouseListener(
+                                new MouseAdapter() {
+
+                                        @Override
+                                        public void mouseEntered(
+                                                        MouseEvent e) {
+
+                                                viewAll.setForeground(
+                                                                new Color(
+                                                                                70,
+                                                                                45,
+                                                                                220));
+                                        }
+
+                                        @Override
+                                        public void mouseExited(
+                                                        MouseEvent e) {
+
+                                                viewAll.setForeground(
+                                                                new Color(
+                                                                                98,
+                                                                                71,
+                                                                                255));
+                                        }
+
+                                        @Override
+                                        public void mouseClicked(
+                                                        MouseEvent e) {
+
+                                                if (viewAllAction != null) {
+
+                                                        viewAllAction.run();
+                                                }
+                                        }
+                                });
+
+                header.add(
+                                title,
+                                BorderLayout.WEST);
+
+                header.add(
+                                viewAll,
+                                BorderLayout.EAST);
+
+                // =====================================================
+                // RIDE LIST
+                // =====================================================
+
+                list = new JPanel();
+
                 list.setOpaque(false);
-                list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
 
-                list.add(createRide(
-                                "🚕",
-                                "Dhanmondi → Gulshan",
-                                "Today • 10:35 AM",
-                                "Completed",
-                                "৳180",
-                                new Color(34, 197, 94)));
+                list.setLayout(
+                                new BoxLayout(
+                                                list,
+                                                BoxLayout.Y_AXIS));
 
-                list.add(Box.createVerticalStrut(5));
+                list.setAlignmentX(
+                                Component.LEFT_ALIGNMENT);
 
-                list.add(createRide(
-                                "🚗",
-                                "Mirpur → Uttara",
-                                "Yesterday • 6:10 PM",
-                                "Ongoing",
-                                "৳320",
-                                new Color(59, 130, 246)));
+                // =====================================================
+                // EMPTY LABEL
+                // =====================================================
 
-                list.add(Box.createVerticalStrut(5));
+                emptyLabel = new JLabel(
+                                "No rides found yet.");
 
-                list.add(createRide(
-                                "🛺",
-                                "Farmgate → Motijheel",
-                                "2 Days Ago",
-                                "Cancelled",
-                                "৳140",
-                                new Color(249, 115, 22)));
+                emptyLabel.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                13));
 
-                root.add(header, BorderLayout.NORTH);
-                root.add(list, BorderLayout.CENTER);
+                emptyLabel.setForeground(
+                                new Color(
+                                                120,
+                                                120,
+                                                120));
 
-                add(root, BorderLayout.CENTER);
+                emptyLabel.setAlignmentX(
+                                Component.LEFT_ALIGNMENT);
+
+                // =====================================================
+                // ADD
+                // =====================================================
+
+                root.add(
+                                header,
+                                BorderLayout.NORTH);
+
+                root.add(
+                                list,
+                                BorderLayout.CENTER);
+
+                add(
+                                root,
+                                BorderLayout.CENTER);
+
+                // =====================================================
+                // INITIAL STATE
+                // =====================================================
+
+                showEmpty();
         }
 
         // =========================================================
-        // Ride Card
+        // VIEW ALL ACTION
+        // =========================================================
+
+        public void setViewAllAction(
+                        Runnable action) {
+
+                this.viewAllAction = action;
+        }
+
+        // =========================================================
+        // EMPTY STATE
+        // =========================================================
+
+        private void showEmpty() {
+
+                list.removeAll();
+
+                list.add(
+                                emptyLabel);
+
+                list.revalidate();
+                list.repaint();
+        }
+
+        // =========================================================
+        // UPDATE RIDES
+        // =========================================================
+
+        public void updateRides(
+                        List<RideSummary> rides) {
+
+                list.removeAll();
+
+                if (rides == null ||
+                                rides.isEmpty()) {
+
+                        showEmpty();
+
+                        return;
+                }
+
+                // -----------------------------------------------------
+                // Dashboard shows maximum 3 recent rides
+                // -----------------------------------------------------
+
+                int count = Math.min(
+                                rides.size(),
+                                3);
+
+                for (int i = 0; i < count; i++) {
+
+                        JPanel rideCard = createRide(
+                                        rides.get(i));
+
+                        rideCard.setAlignmentX(
+                                        Component.LEFT_ALIGNMENT);
+
+                        list.add(
+                                        rideCard);
+
+                        if (i < count - 1) {
+
+                                list.add(
+                                                Box.createVerticalStrut(
+                                                                6));
+                        }
+                }
+
+                list.revalidate();
+                list.repaint();
+        }
+
+        // =========================================================
+        // CREATE RIDE CARD
         // =========================================================
 
         private JPanel createRide(
-                        String icon,
-                        String route,
-                        String time,
-                        String status,
-                        String fare,
-                        Color fareColor) {
+                        RideSummary ride) {
 
-                JPanel panel = new JPanel(new BorderLayout(15, 0));
-                panel.setBackground(new Color(247, 249, 252));
-                panel.setBorder(BorderFactory.createCompoundBorder(
-                                BorderFactory.createLineBorder(new Color(230, 235, 242), 1, true),
-                                new EmptyBorder(12, 15, 12, 15)));
+                JPanel panel = new JPanel(
+                                new BorderLayout(
+                                                10,
+                                                0));
 
-                panel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                panel.setOpaque(true);
 
-                // =========================================
-                // Icon
-                // =========================================
+                panel.setBackground(
+                                new Color(
+                                                247,
+                                                249,
+                                                252));
 
-                JLabel iconLabel = new JLabel(icon);
-                iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 26));
+                // -----------------------------------------------------
+                // Fixed ride card height
+                // -----------------------------------------------------
 
-                // =========================================
-                // Center
-                // =========================================
+                Dimension cardSize = new Dimension(
+                                PANEL_WIDTH - 32,
+                                68);
+
+                panel.setPreferredSize(
+                                cardSize);
+
+                panel.setMinimumSize(
+                                cardSize);
+
+                panel.setMaximumSize(
+                                new Dimension(
+                                                Integer.MAX_VALUE,
+                                                68));
+
+                panel.setBorder(
+                                BorderFactory.createCompoundBorder(
+
+                                                BorderFactory.createLineBorder(
+                                                                new Color(
+                                                                                230,
+                                                                                235,
+                                                                                242),
+                                                                1,
+                                                                true),
+
+                                                new EmptyBorder(
+                                                                7,
+                                                                10,
+                                                                7,
+                                                                10)));
+
+                panel.setCursor(
+                                Cursor.getPredefinedCursor(
+                                                Cursor.HAND_CURSOR));
+
+                // =====================================================
+                // VEHICLE ICON
+                // =====================================================
+
+                JLabel iconLabel = new JLabel(
+                                vehicleIcon(
+                                                ride.getVehicleType()));
+
+                iconLabel.setFont(
+                                new Font(
+                                                "Segoe UI Emoji",
+                                                Font.PLAIN,
+                                                23));
+
+                iconLabel.setHorizontalAlignment(
+                                SwingConstants.CENTER);
+
+                iconLabel.setPreferredSize(
+                                new Dimension(
+                                                40,
+                                                45));
+
+                // =====================================================
+                // CENTER
+                // =====================================================
 
                 JPanel center = new JPanel();
+
                 center.setOpaque(false);
-                center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
 
-                JLabel routeLabel = new JLabel(route);
-                routeLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
+                center.setLayout(
+                                new BoxLayout(
+                                                center,
+                                                BoxLayout.Y_AXIS));
 
-                JLabel timeLabel = new JLabel(time);
-                timeLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-                timeLabel.setForeground(new Color(120, 120, 120));
+                // -----------------------------------------------------
+                // Pickup
+                // -----------------------------------------------------
 
-                JLabel statusLabel = new JLabel();
-                statusLabel.setFont(new Font("Segoe UI", Font.BOLD, 11));
+                String pickup = ride.getPickupLocation();
 
-                switch (status.toLowerCase()) {
+                if (pickup == null ||
+                                pickup.isBlank()) {
 
-                        case "completed":
-                                statusLabel.setText("Completed");
-                                statusLabel.setForeground(new Color(34, 197, 94));
-                                break;
-
-                        case "ongoing":
-                                statusLabel.setText("Ongoing");
-                                statusLabel.setForeground(new Color(59, 130, 246));
-                                break;
-
-                        case "cancelled":
-                                statusLabel.setText("Cancelled");
-                                statusLabel.setForeground(new Color(239, 68, 68));
-                                break;
-
-                        case "scheduled":
-                                statusLabel.setText("Scheduled");
-                                statusLabel.setForeground(new Color(249, 115, 22));
-                                break;
-
-                        default:
-                                statusLabel.setText(status);
-                                statusLabel.setForeground(Color.GRAY);
+                        pickup = "Unknown";
                 }
 
-                center.add(routeLabel);
-                center.add(Box.createVerticalStrut(3));
-                center.add(timeLabel);
-                center.add(Box.createVerticalStrut(3));
-                center.add(statusLabel);
+                // -----------------------------------------------------
+                // Destination
+                // -----------------------------------------------------
 
-                // =========================================
-                // Fare
-                // =========================================
+                String drop = ride.getDropLocation();
 
-                JLabel fareLabel = new JLabel(fare);
-                fareLabel.setFont(new Font("Segoe UI", Font.BOLD, 15));
-                fareLabel.setForeground(fareColor);
+                if (drop == null ||
+                                drop.isBlank()) {
 
-                // =========================================
-                // Hover Effect
-                // =========================================
+                        drop = "Unknown";
+                }
 
-                panel.addMouseListener(new MouseAdapter() {
+                JLabel route = new JLabel(
+                                pickup +
+                                                " → " +
+                                                drop);
 
-                        @Override
-                        public void mouseEntered(MouseEvent e) {
+                route.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                13));
 
-                                panel.setBackground(new Color(240, 244, 255));
+                route.setForeground(
+                                new Color(
+                                                35,
+                                                35,
+                                                35));
 
-                                panel.setBorder(BorderFactory.createCompoundBorder(
-                                                BorderFactory.createLineBorder(
-                                                                new Color(98, 71, 255), 2, true),
-                                                new EmptyBorder(11, 14, 11, 14)));
+                // -----------------------------------------------------
+                // Date
+                // -----------------------------------------------------
 
-                        }
+                String date = "";
 
-                        @Override
-                        public void mouseExited(MouseEvent e) {
+                if (ride.getRequestedAt() != null) {
 
-                                panel.setBackground(new Color(247, 249, 252));
+                        date = ride.getRequestedAt()
+                                        .format(
+                                                        FORMATTER);
+                }
 
-                                panel.setBorder(BorderFactory.createCompoundBorder(
-                                                BorderFactory.createLineBorder(
-                                                                new Color(230, 235, 242), 1, true),
-                                                new EmptyBorder(12, 15, 12, 15)));
+                JLabel time = new JLabel(
+                                date);
 
-                        }
+                time.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                11));
 
-                });
+                time.setForeground(
+                                new Color(
+                                                120,
+                                                120,
+                                                120));
 
-                panel.add(iconLabel, BorderLayout.WEST);
-                panel.add(center, BorderLayout.CENTER);
-                panel.add(fareLabel, BorderLayout.EAST);
+                // -----------------------------------------------------
+                // Status
+                // -----------------------------------------------------
+
+                JLabel status = new JLabel(
+                                formatStatus(
+                                                ride.getStatus()));
+
+                status.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                10));
+
+                status.setForeground(
+                                statusColor(
+                                                ride.getStatus()));
+
+                // -----------------------------------------------------
+                // CENTER CONTENT
+                // -----------------------------------------------------
+
+                center.add(
+                                route);
+
+                center.add(
+                                Box.createVerticalStrut(
+                                                2));
+
+                center.add(
+                                time);
+
+                center.add(
+                                Box.createVerticalStrut(
+                                                2));
+
+                center.add(
+                                status);
+
+                // =====================================================
+                // FARE
+                // =====================================================
+
+                JLabel fare = new JLabel(
+                                String.format(
+                                                "৳%.2f",
+                                                ride.getFare()));
+
+                fare.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                14));
+
+                fare.setForeground(
+                                new Color(
+                                                98,
+                                                71,
+                                                255));
+
+                fare.setHorizontalAlignment(
+                                SwingConstants.RIGHT);
+
+                fare.setVerticalAlignment(
+                                SwingConstants.CENTER);
+
+                fare.setPreferredSize(
+                                new Dimension(
+                                                65,
+                                                45));
+
+                // =====================================================
+                // ADD COMPONENTS
+                // =====================================================
+
+                panel.add(
+                                iconLabel,
+                                BorderLayout.WEST);
+
+                panel.add(
+                                center,
+                                BorderLayout.CENTER);
+
+                panel.add(
+                                fare,
+                                BorderLayout.EAST);
+
+                // =====================================================
+                // HOVER
+                // =====================================================
+
+                panel.addMouseListener(
+                                new MouseAdapter() {
+
+                                        @Override
+                                        public void mouseEntered(
+                                                        MouseEvent e) {
+
+                                                panel.setBackground(
+                                                                new Color(
+                                                                                240,
+                                                                                244,
+                                                                                255));
+
+                                                panel.setBorder(
+                                                                BorderFactory.createCompoundBorder(
+
+                                                                                BorderFactory.createLineBorder(
+                                                                                                new Color(
+                                                                                                                98,
+                                                                                                                71,
+                                                                                                                255),
+                                                                                                1,
+                                                                                                true),
+
+                                                                                new EmptyBorder(
+                                                                                                7,
+                                                                                                10,
+                                                                                                7,
+                                                                                                10)));
+                                        }
+
+                                        @Override
+                                        public void mouseExited(
+                                                        MouseEvent e) {
+
+                                                panel.setBackground(
+                                                                new Color(
+                                                                                247,
+                                                                                249,
+                                                                                252));
+
+                                                panel.setBorder(
+                                                                BorderFactory.createCompoundBorder(
+
+                                                                                BorderFactory.createLineBorder(
+                                                                                                new Color(
+                                                                                                                230,
+                                                                                                                235,
+                                                                                                                242),
+                                                                                                1,
+                                                                                                true),
+
+                                                                                new EmptyBorder(
+                                                                                                7,
+                                                                                                10,
+                                                                                                7,
+                                                                                                10)));
+                                        }
+                                });
 
                 return panel;
+        }
+
+        // =========================================================
+        // VEHICLE ICON
+        // =========================================================
+
+        private String vehicleIcon(
+                        String type) {
+
+                if (type == null) {
+
+                        return "🚕";
+                }
+
+                return switch (type.toUpperCase()) {
+
+                        case "BIKE" ->
+                                "🏍";
+
+                        case "CAR" ->
+                                "🚗";
+
+                        case "CNG",
+                                        "AUTO" ->
+                                "🛺";
+
+                        case "MICROBUS" ->
+                                "🚐";
+
+                        case "TRUCK",
+                                        "PICKUP" ->
+                                "🚚";
+
+                        default ->
+                                "🚕";
+                };
+        }
+
+        // =========================================================
+        // STATUS TEXT
+        // =========================================================
+
+        private String formatStatus(
+                        String status) {
+
+                if (status == null ||
+                                status.isBlank()) {
+
+                        return "UNKNOWN";
+                }
+
+                return status
+                                .replace(
+                                                '_',
+                                                ' ')
+                                .toUpperCase();
+        }
+
+        // =========================================================
+        // STATUS COLOR
+        // =========================================================
+
+        private Color statusColor(
+                        String status) {
+
+                if (status == null) {
+
+                        return Color.GRAY;
+                }
+
+                return switch (status.toUpperCase()) {
+
+                        case "COMPLETED" ->
+                                new Color(
+                                                34,
+                                                197,
+                                                94);
+
+                        case "CANCELLED" ->
+                                new Color(
+                                                239,
+                                                68,
+                                                68);
+
+                        case "REQUESTED",
+                                        "ACCEPTED",
+                                        "DRIVER_ON_WAY",
+                                        "STARTED" ->
+                                new Color(
+                                                59,
+                                                130,
+                                                246);
+
+                        default ->
+                                Color.GRAY;
+                };
         }
 }

@@ -10,6 +10,7 @@ import com.gomon.service.AuthenticationService;
 import com.gomon.session.SessionManager;
 import com.gomon.ui.user.UserDashboard;
 import com.gomon.ui.driver.DriverDashboard;
+import com.gomon.ui.admin.AdminDashboard;
 import com.gomon.ui.superadmin.SuperAdminDashboard;
 
 import java.awt.*;
@@ -255,8 +256,8 @@ public class LoginPage extends JFrame {
                 break;
 
             case "ADMIN":
-                JOptionPane.showMessageDialog(this,
-                        "Admin Dashboard");
+                AdminDashboard adminDashboard = new AdminDashboard();
+                adminDashboard.setVisible(true);
                 break;
 
             case "SUPER_ADMIN":

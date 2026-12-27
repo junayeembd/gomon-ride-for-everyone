@@ -14,52 +14,76 @@
     <version>1.0-SNAPSHOT</version>
 
     <!-- Java Configuration -->
-    <properties>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+<properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
-    </properties>
+    <maven.compiler.source>17</maven.compiler.source>
+    <maven.compiler.target>17</maven.compiler.target>
+</properties>
 
-    <!-- Dependencies -->
-    <dependencies>
 
-        <!-- Modern Swing Look -->
-        <dependency>
-            <groupId>com.formdev</groupId>
-            <artifactId>flatlaf</artifactId>
-            <version>3.6</version>
-        </dependency>
+<!-- JMapViewer Repository -->
+<repositories>
+    <repository>
+        <id>josm-releases</id>
+        <url>https://josm.openstreetmap.de/repository/releases/</url>
+    </repository>
+</repositories>
 
-        <!-- MySQL Database -->
-        <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
-            <version>9.4.0</version>
-        </dependency>
 
-        <!-- BCrypt Password Hashing -->
-        <dependency>
-            <groupId>org.mindrot</groupId>
-            <artifactId>jbcrypt</artifactId>
-            <version>0.4</version>
-        </dependency>
+<!-- Dependencies -->
+<dependencies>
 
-        <!-- JFreeChart -->
-        <dependency>
-            <groupId>org.jfree</groupId>
-            <artifactId>jfreechart</artifactId>
-            <version>1.5.6</version>
-        </dependency>
+    <!-- Modern Swing Look -->
+    <dependency>
+        <groupId>com.formdev</groupId>
+        <artifactId>flatlaf</artifactId>
+        <version>3.6</version>
+    </dependency>
 
-        <!-- Email / OTP -->
-        <dependency>
-            <groupId>com.sun.mail</groupId>
-            <artifactId>jakarta.mail</artifactId>
-            <version>2.0.1</version>
-        </dependency>
+    <!-- MySQL Database -->
+    <dependency>
+        <groupId>com.mysql</groupId>
+        <artifactId>mysql-connector-j</artifactId>
+        <version>9.4.0</version>
+    </dependency>
 
-    </dependencies>
+    <!-- BCrypt -->
+    <dependency>
+        <groupId>org.mindrot</groupId>
+        <artifactId>jbcrypt</artifactId>
+        <version>0.4</version>
+    </dependency>
+
+    <!-- OpenStreetMap JMapViewer -->
+    <dependency>
+        <groupId>org.openstreetmap.jmapviewer</groupId>
+        <artifactId>jmapviewer</artifactId>
+        <version>2.24</version>
+    </dependency>
+
+    <!-- JFreeChart -->
+    <dependency>
+        <groupId>org.jfree</groupId>
+        <artifactId>jfreechart</artifactId>
+        <version>1.5.6</version>
+    </dependency>
+
+    <!-- Email / OTP -->
+    <dependency>
+        <groupId>com.sun.mail</groupId>
+        <artifactId>jakarta.mail</artifactId>
+        <version>2.0.1</version>
+    </dependency>
+
+    <!-- Environment Variables -->
+    <dependency>
+        <groupId>io.github.cdimascio</groupId>
+        <artifactId>dotenv-java</artifactId>
+        <version>3.2.0</version>
+    </dependency>
+
+</dependencies>
 
     <!-- Build Configuration -->
     <build>

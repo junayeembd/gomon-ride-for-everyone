@@ -12,7 +12,14 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import com.gomon.ui.admin.panels.UserManagementPanel;
+import com.gomon.ui.admin.panels.AdminSystemManagementPanel;
+import com.gomon.ui.admin.panels.ComplaintFraudSecurityPanel;
 import com.gomon.ui.admin.panels.DriverManagementPanel;
+import com.gomon.ui.admin.panels.PaymentEarningsPanel;
+import com.gomon.ui.admin.panels.ReportsAnalyticsPanel;
+import com.gomon.ui.admin.panels.RideManagementPanel;
+import com.gomon.ui.admin.panels.RideMonitoringPanel;
+import com.gomon.ui.admin.panels.UserDriverSupportPanel;
 
 public class AdminSidebarPanel extends JPanel {
 
@@ -100,7 +107,8 @@ public class AdminSidebarPanel extends JPanel {
                 menu.add(createMenuButton(
                                 "Rides",
                                 false,
-                                () -> openPlaceholder("Ride Management")));
+                                () -> dashboard.showPanel(
+                                                new RideManagementPanel())));
 
                 menu.add(createMenuButton(
                                 "Vehicles",
@@ -117,19 +125,16 @@ public class AdminSidebarPanel extends JPanel {
                 menu.add(createMenuButton(
                                 "Ride Monitoring",
                                 false,
-                                () -> openPlaceholder("Ride Monitoring")));
+                                () -> dashboard.showPanel(
+                                                new RideMonitoringPanel())));
 
                 addSectionTitle(menu, "FINANCE");
 
                 menu.add(createMenuButton(
-                                "Payments",
+                                "Payment & Earnings",
                                 false,
-                                () -> openPlaceholder("Payments")));
-
-                menu.add(createMenuButton(
-                                "Earnings",
-                                false,
-                                () -> openPlaceholder("Earnings")));
+                                () -> dashboard.showPanel(
+                                                new PaymentEarningsPanel())));
 
                 menu.add(createMenuButton(
                                 "Wallet & Transactions",
@@ -139,53 +144,31 @@ public class AdminSidebarPanel extends JPanel {
                 addSectionTitle(menu, "SUPPORT & CONTROL");
 
                 menu.add(createMenuButton(
-                                "User Support",
+                                "User & Driver Support",
                                 false,
-                                () -> openPlaceholder("User Support")));
+                                () -> dashboard.showPanel(
+                                                new UserDriverSupportPanel())));
 
                 menu.add(createMenuButton(
-                                "Driver Support",
+                                "Complaint + Fraud + Security",
                                 false,
-                                () -> openPlaceholder("Driver Support")));
-
-                menu.add(createMenuButton(
-                                "Complaints",
-                                false,
-                                () -> openPlaceholder("Complaint Center")));
-
-                menu.add(createMenuButton(
-                                "Fraud Center",
-                                false,
-                                () -> openPlaceholder("Fraud Center")));
-
-                menu.add(createMenuButton(
-                                "Security Center",
-                                false,
-                                () -> openPlaceholder("Security Center")));
+                                () -> dashboard.showPanel(
+                                                new ComplaintFraudSecurityPanel())));
 
                 addSectionTitle(menu, "REPORTS");
 
                 menu.add(createMenuButton(
-                                "Reports",
+                                "Reports & Analytics",
                                 false,
-                                () -> openPlaceholder("Reports")));
-
-                menu.add(createMenuButton(
-                                "Analytics",
-                                false,
-                                () -> openPlaceholder("Analytics")));
+                                () -> dashboard.showPanel(
+                                                new ReportsAnalyticsPanel())));
 
                 addSectionTitle(menu, "SYSTEM");
 
                 menu.add(createMenuButton(
-                                "System Settings",
-                                false,
-                                () -> openPlaceholder("System Settings")));
-
-                menu.add(createMenuButton(
-                                "Maintenance",
-                                false,
-                                () -> openPlaceholder("Maintenance")));
+                                "Admin & System", false,
+                                () -> dashboard.showPanel(
+                                                new AdminSystemManagementPanel())));
 
                 return menu;
         }

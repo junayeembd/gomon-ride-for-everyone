@@ -1,259 +1,922 @@
 package com.gomon.ui.auth;
 
+import com.gomon.service.AuthenticationService;
 import com.gomon.ui.components.GradientPanel;
+import com.gomon.ui.components.OTPTextField;
 import com.gomon.ui.components.RoundedButton;
 import com.gomon.ui.components.ScrollablePanel;
 import com.gomon.ui.components.ShadowPanel;
-import com.gomon.ui.components.OTPTextField;
-import com.gomon.service.AuthenticationService;
-import java.awt.*;
-import javax.swing.*;
+import java.awt.FlowLayout;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Image;
+
+import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 public class OTPVerificationPage extends JFrame {
 
-    private OTPTextField[] otpFields;
-    private RoundedButton verifyButton;
-    private JButton resendButton;
-    private JButton backButton;
-    private JLabel timerLabel;
-    private String userEmail;
-    private final AuthenticationService authService = new AuthenticationService();
+        // ============================================================
+        // COMPONENTS
+        // ============================================================
 
-    private Timer timer;
+        private OTPTextField[] otpFields;
 
-    private int seconds = 120;
+        private RoundedButton verifyButton;
 
-    public OTPVerificationPage(String email) {
+        private JButton resendButton;
+        private JButton backButton;
 
-        this.userEmail = email;
+        private JLabel timerLabel;
 
-        initialize();
+        private final AuthenticationService authenticationService;
 
-        startTimer();
+        // ============================================================
+        // DATA
+        // ============================================================
 
-    }
+        private final String userEmail;
 
-    private void initialize() {
+        /*
+         * OTP purpose:
+         *
+         * Registration
+         * Forgot Password
+         * Other future OTP purposes
+         */
+        private final String purpose;
 
-        setTitle("OTP Verification");
+        private Timer timer;
 
-        ImageIcon icon = new ImageIcon(getClass().getResource("/images/logo/logo.png"));
+        private int seconds = 120;
 
-        setIconImage(icon.getImage());
-        setSize(1500, 900);
-        setLocationRelativeTo(null);
-        setResizable(false);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        // ============================================================
+        // CONSTRUCTOR
+        // ============================================================
 
-        GradientPanel background = new GradientPanel();
-        background.setLayout(new BorderLayout());
+        /*
+         * Backward-compatible constructor.
+         *
+         * Default purpose = Forgot Password
+         */
+        public OTPVerificationPage(String email) {
 
-        ScrollablePanel scrollPane = new ScrollablePanel();
-        background.add(scrollPane, BorderLayout.CENTER);
-
-        setContentPane(background);
-        createMainCard(scrollPane.getContentPanel());
-        setVisible(true);
-    }
-
-    private void createMainCard(JPanel parent) {
-
-        ShadowPanel card = new ShadowPanel();
-
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(Color.WHITE);
-        card.setAlignmentX(Component.CENTER_ALIGNMENT);
-        card.setBorder(BorderFactory.createEmptyBorder(30, 35, 30, 35));
-
-        parent.add(card);
-        parent.add(Box.createVerticalStrut(25));
-
-        ImageIcon logoIcon = new ImageIcon(getClass().getResource("/images/logo/logo.png"));
-
-        Image image = logoIcon.getImage().getScaledInstance(110, 110, Image.SCALE_SMOOTH);
-        JLabel logo = new JLabel(new ImageIcon(image));
-        logo.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        card.add(logo);
-        card.add(Box.createVerticalStrut(15));
-
-        JLabel title = new JLabel("VERIFY OTP");
-
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
-        title.setFont(new Font("Segoe UI", Font.BOLD, 28));
-        title.setForeground(new Color(0, 150, 136));
-
-        card.add(title);
-        card.add(Box.createVerticalStrut(8));
-
-        JLabel subtitle = new JLabel("Enter the 6-digit verification code");
-
-        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
-        subtitle.setForeground(Color.GRAY);
-        subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 15));
-
-        card.add(subtitle);
-        card.add(Box.createVerticalStrut(35));
-
-        JPanel otpPanel = new JPanel();
-
-        otpPanel.setOpaque(false);
-        otpPanel.setLayout(new FlowLayout(FlowLayout.CENTER, 10, 0));
-
-        otpFields = new OTPTextField[6];
-
-        for (int i = 0; i < 6; i++) {
-
-            otpFields[i] = new OTPTextField();
-            otpPanel.add(otpFields[i]);
+                this(
+                                email,
+                                AuthenticationService.PURPOSE_PASSWORD_RESET);
         }
 
-        for (int i = 0; i < otpFields.length; i++) {
+        /*
+         * Main constructor.
+         *
+         * This is the constructor used by UserRegisterPage:
+         *
+         * new OTPVerificationPage(
+         * email,
+         * AuthenticationService.PURPOSE_REGISTRATION
+         * );
+         */
+        public OTPVerificationPage(
+                        String email,
+                        String purpose) {
 
-            if (i > 0) {
-                otpFields[i].setPreviousField(otpFields[i - 1]);
-            }
+                if (email == null || email.trim().isEmpty()) {
 
-            if (i < otpFields.length - 1) {
-                otpFields[i].setNextField(otpFields[i + 1]);
-            }
+                        throw new IllegalArgumentException(
+                                        "Email cannot be empty.");
+                }
+
+                if (purpose == null || purpose.trim().isEmpty()) {
+
+                        throw new IllegalArgumentException(
+                                        "OTP purpose cannot be empty.");
+                }
+
+                this.userEmail = email.trim();
+                this.purpose = purpose;
+                this.authenticationService = new AuthenticationService();
+
+                initialize();
+
+                startTimer();
         }
 
-        card.add(otpPanel);
-        card.add(Box.createVerticalStrut(35));
+        // ============================================================
+        // INITIALIZE
+        // ============================================================
 
-        verifyButton = new RoundedButton("VERIFY OTP");
-        verifyButton.setMaximumSize(new Dimension(380, 45));
-        verifyButton.setAlignmentX(Component.CENTER_ALIGNMENT);
+        private void initialize() {
 
-        card.add(verifyButton);
+                setTitle("OTP Verification");
 
-        timerLabel = new JLabel("Resend OTP in 120s");
-        timerLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        timerLabel.setForeground(Color.GRAY);
-        timerLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+                /*
+                 * Load application icon safely.
+                 */
+                java.net.URL iconURL = getClass().getResource(
+                                "/images/logo/logo.png");
 
-        card.add(Box.createVerticalStrut(15));
-        card.add(timerLabel);
-        card.add(Box.createVerticalStrut(20));
+                if (iconURL != null) {
 
-        resendButton = new JButton("Resend OTP");
-        resendButton.setBorderPainted(false);
-        resendButton.setContentAreaFilled(false);
-        resendButton.setFocusPainted(false);
-        resendButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        resendButton.setForeground(new Color(0, 150, 136));
-        resendButton.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        resendButton.setAlignmentX(Component.CENTER_ALIGNMENT);
+                        ImageIcon icon = new ImageIcon(iconURL);
 
-        card.add(resendButton);
-        card.add(Box.createVerticalStrut(10));
+                        setIconImage(icon.getImage());
+                }
 
-        backButton = new JButton("← Back");
-        backButton.setBorderPainted(false);
-        backButton.setContentAreaFilled(false);
-        backButton.setFocusPainted(false);
+                setSize(1500, 900);
 
-        backButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        backButton.setForeground(new Color(0, 150, 136));
-        backButton.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        backButton.setAlignmentX(Component.CENTER_ALIGNMENT);
-        backButton.addActionListener(e -> {
+                setLocationRelativeTo(null);
 
-            dispose();
-            new ForgotPasswordPage();
+                setResizable(false);
 
-        });
+                setDefaultCloseOperation(
+                                JFrame.DISPOSE_ON_CLOSE);
 
-        card.add(backButton);
-        card.add(Box.createVerticalStrut(20));
+                // ========================================================
+                // BACKGROUND
+                // ========================================================
 
-        SwingUtilities.invokeLater(() -> otpFields[0].requestFieldFocus());
+                GradientPanel background = new GradientPanel();
 
-        verifyButton.addActionListener(e -> verifyOTP());
+                background.setLayout(
+                                new BorderLayout());
 
-        resendButton.addActionListener(e -> {
+                // ========================================================
+                // SCROLL PANEL
+                // ========================================================
 
-            JOptionPane.showMessageDialog(this, "OTP Sent Again!");
+                ScrollablePanel scrollPane = new ScrollablePanel();
 
-            startTimer();
-            for (OTPTextField field : otpFields) {
+                background.add(
+                                scrollPane,
+                                BorderLayout.CENTER);
 
-                field.clearDigit();
-                field.setNormal();
+                setContentPane(background);
 
-            }
-            otpFields[0].requestFieldFocus();
-        });
-    }
+                // ========================================================
+                // MAIN CARD
+                // ========================================================
 
-    private void verifyOTP() {
+                createMainCard(
+                                scrollPane.getContentPanel());
 
-        StringBuilder otp = new StringBuilder();
+                setVisible(true);
+        }
 
-        for (OTPTextField field : otpFields) {
+        // ============================================================
+        // MAIN CARD
+        // ============================================================
 
-            if (!field.isFilled()) {
+        private void createMainCard(
+                        JPanel parent) {
 
-                field.setError();
+                ShadowPanel card = new ShadowPanel();
+
+                card.setLayout(
+                                new javax.swing.BoxLayout(
+                                                card,
+                                                javax.swing.BoxLayout.Y_AXIS));
+
+                card.setBackground(
+                                Color.WHITE);
+
+                card.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
+
+                card.setBorder(
+                                BorderFactory.createEmptyBorder(
+                                                30,
+                                                35,
+                                                30,
+                                                35));
+
+                parent.add(card);
+
+                parent.add(
+                                javax.swing.Box.createVerticalStrut(
+                                                25));
+
+                // ========================================================
+                // LOGO
+                // ========================================================
+
+                java.net.URL logoURL = getClass().getResource(
+                                "/images/logo/logo.png");
+
+                if (logoURL != null) {
+
+                        ImageIcon logoIcon = new ImageIcon(logoURL);
+
+                        Image image = logoIcon
+                                        .getImage()
+                                        .getScaledInstance(
+                                                        110,
+                                                        110,
+                                                        Image.SCALE_SMOOTH);
+
+                        JLabel logo = new JLabel(
+                                        new ImageIcon(image));
+
+                        logo.setAlignmentX(
+                                        Component.CENTER_ALIGNMENT);
+
+                        card.add(logo);
+
+                        card.add(
+                                        javax.swing.Box.createVerticalStrut(
+                                                        15));
+                }
+
+                // ========================================================
+                // TITLE
+                // ========================================================
+
+                JLabel title = new JLabel(
+                                "VERIFY OTP");
+
+                title.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
+
+                title.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                28));
+
+                title.setForeground(
+                                new Color(
+                                                0,
+                                                150,
+                                                136));
+
+                card.add(title);
+
+                card.add(
+                                javax.swing.Box.createVerticalStrut(
+                                                8));
+
+                // ========================================================
+                // SUBTITLE
+                // ========================================================
+
+                JLabel subtitle = new JLabel(
+                                "Enter the 6-digit verification code");
+
+                subtitle.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
+
+                subtitle.setForeground(
+                                Color.GRAY);
+
+                subtitle.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                15));
+
+                card.add(subtitle);
+
+                card.add(
+                                javax.swing.Box.createVerticalStrut(
+                                                35));
+
+                // ========================================================
+                // EMAIL LABEL
+                // ========================================================
+
+                JLabel emailLabel = new JLabel(
+                                "OTP sent to: "
+                                                + userEmail);
+
+                emailLabel.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
+
+                emailLabel.setForeground(
+                                new Color(
+                                                80,
+                                                80,
+                                                80));
+
+                emailLabel.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                13));
+
+                card.add(emailLabel);
+
+                card.add(
+                                javax.swing.Box.createVerticalStrut(
+                                                20));
+
+                // ========================================================
+                // OTP FIELDS
+                // ========================================================
+
+                JPanel otpPanel = new JPanel();
+
+                otpPanel.setOpaque(false);
+
+                otpPanel.setLayout(
+                                new FlowLayout(
+                                                FlowLayout.CENTER,
+                                                10,
+                                                0));
+
+                otpFields = new OTPTextField[6];
+
+                for (int i = 0; i < 6; i++) {
+
+                        otpFields[i] = new OTPTextField();
+
+                        otpPanel.add(
+                                        otpFields[i]);
+                }
+
+                // ========================================================
+                // OTP FIELD NAVIGATION
+                // ========================================================
+
+                for (int i = 0; i < otpFields.length; i++) {
+
+                        if (i > 0) {
+
+                                otpFields[i]
+                                                .setPreviousField(
+                                                                otpFields[i - 1]);
+                        }
+
+                        if (i < otpFields.length - 1) {
+
+                                otpFields[i]
+                                                .setNextField(
+                                                                otpFields[i + 1]);
+                        }
+                }
+
+                card.add(otpPanel);
+
+                card.add(
+                                javax.swing.Box.createVerticalStrut(
+                                                35));
+
+                // ========================================================
+                // VERIFY BUTTON
+                // ========================================================
+
+                verifyButton = new RoundedButton(
+                                "VERIFY OTP");
+
+                verifyButton.setMaximumSize(
+                                new Dimension(
+                                                380,
+                                                45));
+
+                verifyButton.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
+
+                verifyButton.addActionListener(
+                                e -> verifyOTP());
+
+                card.add(
+                                verifyButton);
+
+                // ========================================================
+                // TIMER
+                // ========================================================
+
+                timerLabel = new JLabel(
+                                "Resend OTP in 120s");
+
+                timerLabel.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
+
+                timerLabel.setForeground(
+                                Color.GRAY);
+
+                timerLabel.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                13));
+
+                card.add(
+                                javax.swing.Box.createVerticalStrut(
+                                                15));
+
+                card.add(
+                                timerLabel);
+
+                card.add(
+                                javax.swing.Box.createVerticalStrut(
+                                                20));
+
+                // ========================================================
+                // RESEND BUTTON
+                // ========================================================
+
+                resendButton = new JButton(
+                                "Resend OTP");
+
+                resendButton.setBorderPainted(
+                                false);
+
+                resendButton.setContentAreaFilled(
+                                false);
+
+                resendButton.setFocusPainted(
+                                false);
+
+                resendButton.setCursor(
+                                new Cursor(
+                                                Cursor.HAND_CURSOR));
+
+                resendButton.setForeground(
+                                new Color(
+                                                0,
+                                                150,
+                                                136));
+
+                resendButton.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                14));
+
+                resendButton.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
+
+                resendButton.addActionListener(
+                                e -> resendOTP());
+
+                card.add(
+                                resendButton);
+
+                card.add(
+                                javax.swing.Box.createVerticalStrut(
+                                                10));
+
+                // ========================================================
+                // BACK BUTTON
+                // ========================================================
+
+                backButton = new JButton(
+                                "← Back");
+
+                backButton.setBorderPainted(
+                                false);
+
+                backButton.setContentAreaFilled(
+                                false);
+
+                backButton.setFocusPainted(
+                                false);
+
+                backButton.setCursor(
+                                new Cursor(
+                                                Cursor.HAND_CURSOR));
+
+                backButton.setForeground(
+                                new Color(
+                                                0,
+                                                150,
+                                                136));
+
+                backButton.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                14));
+
+                backButton.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
+
+                backButton.addActionListener(
+                                e -> goBack());
+
+                card.add(
+                                backButton);
+
+                card.add(
+                                javax.swing.Box.createVerticalStrut(
+                                                20));
+
+                // ========================================================
+                // AUTO FOCUS
+                // ========================================================
+
+                SwingUtilities.invokeLater(
+                                () -> {
+
+                                        if (otpFields != null
+                                                        && otpFields.length > 0) {
+
+                                                otpFields[0]
+                                                                .requestFieldFocus();
+                                        }
+                                });
+        }
+
+        // ============================================================
+        // VERIFY OTP
+        // ============================================================
+
+        private void verifyOTP() {
+
+                StringBuilder otp = new StringBuilder();
+
+                // ========================================================
+                // VALIDATE ALL FIELDS
+                // ========================================================
+
+                for (OTPTextField field : otpFields) {
+
+                        if (!field.isFilled()) {
+
+                                field.setError();
+
+                                JOptionPane.showMessageDialog(
+                                                this,
+                                                "Please enter the complete 6-digit OTP.",
+                                                "OTP Required",
+                                                JOptionPane.WARNING_MESSAGE);
+
+                                field.requestFieldFocus();
+
+                                return;
+                        }
+
+                        otp.append(
+                                        field.getDigit());
+                }
+
+                String enteredOTP = otp.toString();
+
+                // ========================================================
+                // VERIFY
+                // ========================================================
+
+                try {
+
+                        boolean verified = authenticationService.verifyOTP(
+                                        userEmail,
+                                        enteredOTP,
+                                        purpose);
+
+                        if (verified) {
+
+                                // Stop timer
+                                if (timer != null
+                                                && timer.isRunning()) {
+
+                                        timer.stop();
+                                }
+
+                                JOptionPane.showMessageDialog(
+                                                this,
+                                                "OTP Verified Successfully!",
+                                                "Verification Successful",
+                                                JOptionPane.INFORMATION_MESSAGE);
+
+                                dispose();
+
+                                // =================================================
+                                // REGISTRATION
+                                // =================================================
+
+                                if (AuthenticationService.PURPOSE_REGISTRATION
+                                                .equals(purpose)) {
+
+                                        boolean completed = authenticationService
+                                                        .completePendingRegistration(
+                                                                        userEmail);
+
+                                        if (!completed) {
+
+                                                JOptionPane.showMessageDialog(
+                                                                this,
+                                                                "OTP verified, but we could not "
+                                                                                + "complete your registration.\n"
+                                                                                + "Please try again.",
+                                                                "Registration Error",
+                                                                JOptionPane.ERROR_MESSAGE);
+
+                                                return;
+                                        }
+
+                                        JOptionPane.showMessageDialog(
+                                                        this,
+                                                        "Your account has been created successfully!",
+                                                        "Registration Successful",
+                                                        JOptionPane.INFORMATION_MESSAGE);
+
+                                        new LoginPage();
+
+                                        return;
+                                }
+
+                                // =================================================
+                                // FORGOT PASSWORD
+                                // =================================================
+
+                                if (AuthenticationService.PURPOSE_PASSWORD_RESET
+                                                .equals(purpose)) {
+
+                                        new ResetPasswordPage(
+                                                        userEmail);
+
+                                        return;
+                                }
+
+                                // =================================================
+                                // FUTURE OTP PURPOSE
+                                // =================================================
+
+                                JOptionPane.showMessageDialog(
+                                                null,
+                                                "OTP verified successfully.",
+                                                "Success",
+                                                JOptionPane.INFORMATION_MESSAGE);
+
+                        } else {
+
+                                showInvalidOTP();
+                        }
+
+                } catch (Exception ex) {
+
+                        ex.printStackTrace();
+
+                        JOptionPane.showMessageDialog(
+                                        this,
+                                        "Unable to verify OTP.\n"
+                                                        + "Please try again.",
+                                        "System Error",
+                                        JOptionPane.ERROR_MESSAGE);
+                }
+        }
+
+        // ============================================================
+        // INVALID OTP
+        // ============================================================
+
+        private void showInvalidOTP() {
 
                 JOptionPane.showMessageDialog(
-                        this,
-                        "Please enter the complete OTP.");
+                                this,
+                                "Invalid or expired OTP!",
+                                "Verification Failed",
+                                JOptionPane.ERROR_MESSAGE);
 
-                field.requestFieldFocus();
-                return;
-            }
+                clearOTPFields();
 
-            otp.append(field.getDigit());
+                if (otpFields != null
+                                && otpFields.length > 0) {
+
+                        otpFields[0]
+                                        .requestFieldFocus();
+                }
         }
 
-        String enteredOTP = otp.toString();
+        // ============================================================
+        // CLEAR OTP
+        // ============================================================
 
-        if (authService.verifyOTP(userEmail, enteredOTP)) {
+        private void clearOTPFields() {
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "OTP Verified Successfully!");
+                if (otpFields == null) {
+                        return;
+                }
 
-            dispose();
+                for (OTPTextField field : otpFields) {
 
-            new ResetPasswordPage(userEmail);
-
-        } else {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Invalid OTP!",
-                    "Verification Failed",
-                    JOptionPane.ERROR_MESSAGE);
-
-            for (OTPTextField field : otpFields) {
-
-                field.clearDigit();
-                field.setNormal();
-
-            }
-
-            otpFields[0].requestFieldFocus();
+                        field.clearDigit();
+                        field.setNormal();
+                }
         }
-    }
 
-    private void startTimer() {
-        seconds = 120;
-        resendButton.setEnabled(false);
-        timerLabel.setText("Resend OTP in " + seconds + "s");
-        timer = new Timer(1000, e -> {
+        // ============================================================
+        // RESEND OTP
+        // ============================================================
 
-            seconds--;
-            timerLabel.setText("Resend OTP in " + seconds + "s");
+        private void resendOTP() {
 
-            if (seconds <= 0) {
-                timer.stop();
-                timerLabel.setText("Didn't receive the code?");
-                resendButton.setEnabled(true);
-            }
-        });
-        timer.start();
-    }
+                try {
+
+                        long remainingSeconds = authenticationService
+                                        .getResendRemainingSeconds(
+                                                        userEmail,
+                                                        purpose);
+
+                        if (remainingSeconds > 0) {
+
+                                JOptionPane.showMessageDialog(
+                                                this,
+                                                "Please wait "
+                                                                + remainingSeconds
+                                                                + " seconds before requesting another OTP.",
+                                                "Resend Cooldown",
+                                                JOptionPane.WARNING_MESSAGE);
+
+                                return;
+                        }
+
+                        if (!authenticationService.canResendOTP(
+                                        userEmail,
+                                        purpose)) {
+
+                                JOptionPane.showMessageDialog(
+                                                this,
+                                                "The OTP resend limit has been reached."
+                                                                + " Please request a new verification flow.",
+                                                "Resend Limit",
+                                                JOptionPane.ERROR_MESSAGE);
+
+                                return;
+                        }
+
+                        /*
+                         * IMPORTANT:
+                         *
+                         * The actual OTP generation/sending must be handled
+                         * by AuthenticationService.
+                         *
+                         * We are NOT pretending that an OTP was sent.
+                         */
+                        boolean sent = authenticationService.sendOTP(
+                                        userEmail,
+                                        purpose);
+
+                        if (!sent) {
+
+                                JOptionPane.showMessageDialog(
+                                                this,
+                                                "Failed to send OTP.\n"
+                                                                + "Please try again.",
+                                                "OTP Error",
+                                                JOptionPane.ERROR_MESSAGE);
+
+                                return;
+                        }
+
+                        JOptionPane.showMessageDialog(
+                                        this,
+                                        "A new OTP has been sent to your email.",
+                                        "OTP Sent",
+                                        JOptionPane.INFORMATION_MESSAGE);
+
+                        // Restart timer
+                        startTimer();
+
+                        // Clear old OTP
+                        clearOTPFields();
+
+                        // Focus first field
+                        otpFields[0]
+                                        .requestFieldFocus();
+
+                } catch (Exception ex) {
+
+                        ex.printStackTrace();
+
+                        JOptionPane.showMessageDialog(
+                                        this,
+                                        "Something went wrong while sending OTP.",
+                                        "System Error",
+                                        JOptionPane.ERROR_MESSAGE);
+                }
+        }
+
+        // ============================================================
+        // BACK
+        // ============================================================
+
+        private void goBack() {
+
+                if (timer != null
+                                && timer.isRunning()) {
+
+                        timer.stop();
+                }
+
+                dispose();
+
+                /*
+                 * Registration
+                 */
+                if (AuthenticationService.PURPOSE_REGISTRATION
+                                .equals(purpose)) {
+
+                        new UserRegisterPage();
+
+                        return;
+                }
+
+                /*
+                 * Forgot password
+                 */
+                if (AuthenticationService.PURPOSE_PASSWORD_RESET
+                                .equals(purpose)) {
+
+                        new ForgotPasswordPage();
+
+                        return;
+                }
+
+                /*
+                 * Default
+                 */
+                new LoginPage();
+        }
+
+        // ============================================================
+        // TIMER
+        // ============================================================
+
+        private void startTimer() {
+
+                // Stop previous timer
+                if (timer != null
+                                && timer.isRunning()) {
+
+                        timer.stop();
+                }
+
+                seconds = 120;
+
+                if (resendButton != null) {
+
+                        resendButton.setEnabled(
+                                        false);
+                }
+
+                if (timerLabel != null) {
+
+                        timerLabel.setText(
+                                        "Resend OTP in "
+                                                        + seconds
+                                                        + "s");
+                }
+
+                timer = new Timer(
+                                1000,
+                                e -> {
+
+                                        seconds--;
+
+                                        if (timerLabel != null) {
+
+                                                timerLabel.setText(
+                                                                "Resend OTP in "
+                                                                                + seconds
+                                                                                + "s");
+                                        }
+
+                                        if (seconds <= 0) {
+
+                                                timer.stop();
+
+                                                if (timerLabel != null) {
+
+                                                        timerLabel.setText(
+                                                                        "Didn't receive the code?");
+                                                }
+
+                                                if (resendButton != null) {
+
+                                                        resendButton.setEnabled(
+                                                                        true);
+                                                }
+                                        }
+                                });
+
+                timer.start();
+        }
+
+        // ============================================================
+        // WINDOW CLOSE
+        // ============================================================
+
+        @Override
+        public void dispose() {
+
+                if (timer != null
+                                && timer.isRunning()) {
+
+                        timer.stop();
+                }
+
+                super.dispose();
+        }
 }

@@ -3,277 +3,779 @@ package com.gomon.ui.user;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.ScrollPaneConstants;
-import javax.swing.SwingConstants;
+import javax.swing.JSeparator;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
-import com.gomon.ui.components.MenuButton;
+import com.gomon.session.SessionManager;
+import com.gomon.ui.auth.LoginPage;
 
 public class SidebarPanel extends JPanel {
 
-    private static final Color SIDEBAR_COLOR = new Color(18, 16, 70);
-    private static final Color PURPLE_COLOR = new Color(98, 71, 255);
+        // =========================================================
+        // SIZE
+        // =========================================================
 
-    public SidebarPanel() {
+        private static final int SIDEBAR_WIDTH = 270;
 
-        setPreferredSize(new Dimension(268, 0));
-        setBackground(SIDEBAR_COLOR);
-        setLayout(new BorderLayout());
+        // =========================================================
+        // COLORS
+        // =========================================================
 
-        // =========================
-        // TOP - LOGO
-        // =========================
-        add(createLogoPanel(), BorderLayout.NORTH);
+        private static final Color SIDEBAR_COLOR = new Color(37, 99, 235); // Main Blue
 
-        // =========================
-        // CENTER - MENU
-        // =========================
-        add(createScrollableMenu(), BorderLayout.CENTER);
+        private static final Color ACTIVE_COLOR = new Color(255, 255, 255); // Active item white
 
-        // =========================
-        // BOTTOM - INVITE & EARN
-        // =========================
-        add(createBottomPanel(), BorderLayout.SOUTH);
-    }
+        private static final Color ACTIVE_LIGHT = new Color(239, 246, 255); // Light blue
 
-    // =========================================================
-    // LOGO PANEL
-    // =========================================================
+        private static final Color TEXT_COLOR = new Color(255, 255, 255); // White text
 
-    private JPanel createLogoPanel() {
+        private static final Color MUTED_TEXT = new Color(219, 234, 254); // Light blue-white
 
-        JPanel panel = new JPanel();
-        panel.setOpaque(false);
+        private static final Color HOVER_COLOR = new Color(59, 130, 246); // Hover blue
 
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        private static final Color LOGOUT_COLOR = new Color(255, 120, 120); // Logout
 
-        panel.setBorder(
-                new EmptyBorder(25, 20, 20, 20));
+        // =========================================================
+        // COMPONENTS
+        // =========================================================
 
-        JLabel title = new JLabel("GOMON");
+        private JPanel menuPanel;
 
-        title.setFont(
-                new Font("Segoe UI", Font.BOLD, 30));
+        private JPanel activeMenu;
 
-        title.setForeground(Color.WHITE);
+        private final List<JPanel> menuItems = new ArrayList<>();
 
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        private SidebarListener sidebarListener;
 
-        JLabel subTitle = new JLabel("Ride For Everyone");
+        // =========================================================
+        // CONSTRUCTOR
+        // =========================================================
 
-        subTitle.setFont(
-                new Font("Segoe UI", Font.PLAIN, 15));
+        public SidebarPanel() {
 
-        subTitle.setForeground(
-                new Color(210, 210, 210));
+                initializePanel();
 
-        subTitle.setAlignmentX(
-                Component.CENTER_ALIGNMENT);
+                createSidebar();
+        }
 
-        panel.add(title);
+        // =========================================================
+        // INITIALIZE PANEL
+        // =========================================================
 
-        panel.add(
-                Box.createVerticalStrut(5));
+        private void initializePanel() {
 
-        panel.add(subTitle);
+                setPreferredSize(
+                                new Dimension(
+                                                SIDEBAR_WIDTH,
+                                                0));
 
-        return panel;
-    }
+                setMinimumSize(
+                                new Dimension(
+                                                SIDEBAR_WIDTH,
+                                                0));
 
-    // =========================================================
-    // SCROLLABLE MENU
-    // =========================================================
+                setMaximumSize(
+                                new Dimension(
+                                                SIDEBAR_WIDTH,
+                                                Integer.MAX_VALUE));
 
-    private JScrollPane createScrollableMenu() {
+                setBackground(
+                                SIDEBAR_COLOR);
 
-        JPanel menu = createMenuPanel();
+                setOpaque(true);
 
-        JScrollPane scrollPane = new JScrollPane(menu);
+                setLayout(
+                                new BorderLayout());
+        }
 
-        scrollPane.setBorder(
-                BorderFactory.createEmptyBorder());
+        // =========================================================
+        // CREATE SIDEBAR
+        // =========================================================
 
-        scrollPane.setBackground(SIDEBAR_COLOR);
+        private void createSidebar() {
 
-        scrollPane.getViewport().setBackground(
-                SIDEBAR_COLOR);
+                JPanel topPanel = new JPanel();
 
-        // Vertical scroll only
-        scrollPane.setVerticalScrollBarPolicy(
-                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+                topPanel.setOpaque(false);
 
-        scrollPane.setHorizontalScrollBarPolicy(
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+                topPanel.setLayout(
+                                new BoxLayout(
+                                                topPanel,
+                                                BoxLayout.Y_AXIS));
 
-        // Make scrollbar background match sidebar
-        scrollPane.getVerticalScrollBar().setBackground(
-                SIDEBAR_COLOR);
+                // =====================================================
+                // LOGO
+                // =====================================================
 
-        return scrollPane;
-    }
+                JPanel logoPanel = new JPanel();
 
-    // =========================================================
-    // MENU PANEL
-    // =========================================================
+                logoPanel.setOpaque(false);
 
-    private JPanel createMenuPanel() {
+                logoPanel.setLayout(
+                                new BoxLayout(
+                                                logoPanel,
+                                                BoxLayout.Y_AXIS));
 
-        JPanel menu = new JPanel();
+                logoPanel.setBorder(
+                                new EmptyBorder(
+                                                28,
+                                                20,
+                                                25,
+                                                20));
 
-        menu.setOpaque(false);
+                JLabel logoLabel = new JLabel("GOMON");
 
-        menu.setLayout(
-                new BoxLayout(menu, BoxLayout.Y_AXIS));
+                logoLabel.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
 
-        menu.setBorder(
-                new EmptyBorder(10, 15, 10, 15));
+                logoLabel.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.BOLD,
+                                                30));
+
+                logoLabel.setForeground(
+                                Color.WHITE);
+
+                JLabel subtitleLabel = new JLabel("Ride for Everyone");
+
+                subtitleLabel.setAlignmentX(
+                                Component.CENTER_ALIGNMENT);
+
+                subtitleLabel.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                12));
+
+                subtitleLabel.setForeground(
+                                MUTED_TEXT);
+
+                logoPanel.add(logoLabel);
+
+                logoPanel.add(
+                                Box.createVerticalStrut(4));
+
+                logoPanel.add(subtitleLabel);
+
+                topPanel.add(logoPanel);
+
+                // =====================================================
+                // SEPARATOR
+                // =====================================================
+
+                JSeparator separator = new JSeparator();
+
+                separator.setForeground(
+                                new Color(
+                                                70,
+                                                75,
+                                                135));
+
+                separator.setBackground(
+                                new Color(
+                                                70,
+                                                75,
+                                                135));
+
+                topPanel.add(separator);
+
+                // =====================================================
+                // MENU PANEL
+                // =====================================================
+
+                menuPanel = new JPanel();
+
+                menuPanel.setOpaque(false);
+
+                menuPanel.setBorder(
+                                new EmptyBorder(
+                                                20,
+                                                12,
+                                                10,
+                                                12));
+
+                menuPanel.setLayout(
+                                new BoxLayout(
+                                                menuPanel,
+                                                BoxLayout.Y_AXIS));
+
+                // =====================================================
+                // MENU ITEMS
+                // =====================================================
+
+                addMenuItem(
+                                "⌂",
+                                "Dashboard",
+                                SidebarPage.DASHBOARD);
+
+                addMenuItem(
+                                "🚗",
+                                "Book a Ride",
+                                SidebarPage.BOOK_RIDE);
+
+                addMenuItem(
+                                "🗺",
+                                "My Rides",
+                                SidebarPage.MY_RIDES);
+
+                addMenuItem(
+                                "🕘",
+                                "Ride History",
+                                SidebarPage.RIDE_HISTORY);
+
+                addMenuItem(
+                                "💳",
+                                "Payments",
+                                SidebarPage.PAYMENTS);
+
+                addMenuItem(
+                                "💬",
+                                "Messages",
+                                SidebarPage.MESSAGES);
+
+                addMenuItem(
+                                "🔔",
+                                "Notifications",
+                                SidebarPage.NOTIFICATIONS);
+
+                addMenuItem(
+                                "⭐",
+                                "Favorites",
+                                SidebarPage.FAVORITES);
+
+                addMenuItem(
+                                "🛡",
+                                "Safety",
+                                SidebarPage.SAFETY);
+
+                addMenuItem(
+                                "⚙",
+                                "Settings",
+                                SidebarPage.SETTINGS);
+
+                topPanel.add(menuPanel);
+
+                add(
+                                topPanel,
+                                BorderLayout.NORTH);
+
+                // =====================================================
+                // BOTTOM
+                // =====================================================
+
+                add(
+                                createBottomPanel(),
+                                BorderLayout.SOUTH);
+        }
+
+        // =========================================================
+        // ADD MENU ITEM
+        // =========================================================
+
+        private void addMenuItem(
+                        String icon,
+                        String title,
+                        SidebarPage page) {
+
+                JPanel item = new JPanel(
+                                new BorderLayout(
+                                                14,
+                                                0));
 
-        // =========================
-        // MENU BUTTONS
-        // =========================
+                item.setOpaque(false);
 
-        MenuButton dashboard = new MenuButton("Dashboard", null);
+                item.setPreferredSize(
+                                new Dimension(
+                                                245,
+                                                48));
 
-        MenuButton booking = new MenuButton("Book Ride", null);
+                item.setMinimumSize(
+                                new Dimension(
+                                                200,
+                                                48));
 
-        MenuButton myBooking = new MenuButton("My Booking", null);
+                item.setMaximumSize(
+                                new Dimension(
+                                                Integer.MAX_VALUE,
+                                                48));
 
-        MenuButton history = new MenuButton("Ride History", null);
+                item.setBorder(
+                                new EmptyBorder(
+                                                0,
+                                                14,
+                                                0,
+                                                10));
 
-        MenuButton wallet = new MenuButton("Wallet & Payment", null);
+                // =====================================================
+                // ICON
+                // =====================================================
 
-        MenuButton favorites = new MenuButton("Favorites", null);
+                JLabel iconLabel = new JLabel(icon);
 
-        MenuButton rewards = new MenuButton("Rewards", null);
+                iconLabel.setPreferredSize(
+                                new Dimension(
+                                                30,
+                                                30));
 
-        MenuButton safetyCenter = new MenuButton("Safety Center", null);
+                iconLabel.setHorizontalAlignment(
+                                JLabel.CENTER);
 
-        MenuButton helpAndSupport = new MenuButton("Help & Support", null);
+                iconLabel.setFont(
+                                new Font(
+                                                "Segoe UI Emoji",
+                                                Font.PLAIN,
+                                                18));
 
-        MenuButton settings = new MenuButton("Settings", null);
+                iconLabel.setForeground(
+                                TEXT_COLOR);
 
-        MenuButton logout = new MenuButton("Logout", null);
+                // =====================================================
+                // TITLE
+                // =====================================================
 
-        // =========================
-        // DEFAULT SELECTED
-        // =========================
+                JLabel titleLabel = new JLabel(title);
 
-        dashboard.setSelectedMenu(true);
+                titleLabel.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                14));
 
-        // =========================
-        // ADD MENU ITEMS
-        // =========================
+                titleLabel.setForeground(
+                                TEXT_COLOR);
 
-        addMenuItem(menu, dashboard);
+                item.add(
+                                iconLabel,
+                                BorderLayout.WEST);
 
-        addMenuItem(menu, booking);
+                item.add(
+                                titleLabel,
+                                BorderLayout.CENTER);
 
-        addMenuItem(menu, myBooking);
+                // =====================================================
+                // MOUSE
+                // =====================================================
 
-        addMenuItem(menu, history);
+                MouseAdapter adapter = new MouseAdapter() {
 
-        addMenuItem(menu, wallet);
+                        @Override
+                        public void mouseEntered(
+                                        MouseEvent e) {
 
-        addMenuItem(menu, favorites);
+                                if (item != activeMenu) {
 
-        addMenuItem(menu, rewards);
+                                        item.setOpaque(true);
 
-        addMenuItem(menu, safetyCenter);
+                                        item.setBackground(
+                                                        HOVER_COLOR);
 
-        addMenuItem(menu, helpAndSupport);
+                                        item.repaint();
+                                }
+                        }
 
-        addMenuItem(menu, settings);
+                        @Override
+                        public void mouseExited(
+                                        MouseEvent e) {
 
-        // Small separator before Logout
-        menu.add(
-                Box.createVerticalStrut(12));
+                                if (item != activeMenu) {
 
-        addMenuItem(menu, logout);
+                                        item.setOpaque(false);
 
-        return menu;
-    }
+                                        item.repaint();
+                                }
+                        }
 
-    // =========================================================
-    // ADD MENU ITEM
-    // =========================================================
+                        @Override
+                        public void mouseClicked(
+                                        MouseEvent e) {
 
-    private void addMenuItem(
-            JPanel menu,
-            MenuButton button) {
+                                setActiveMenu(item);
 
-        button.setAlignmentX(
-                Component.CENTER_ALIGNMENT);
+                                handleNavigation(page);
+                        }
+                };
 
-        menu.add(button);
+                item.addMouseListener(adapter);
 
-        menu.add(
-                Box.createVerticalStrut(8));
-    }
+                iconLabel.addMouseListener(adapter);
 
-    // =========================================================
-    // BOTTOM PANEL - INVITE & EARN
-    // =========================================================
+                titleLabel.addMouseListener(adapter);
 
-    private JPanel createBottomPanel() {
+                item.setCursor(
+                                Cursor.getPredefinedCursor(
+                                                Cursor.HAND_CURSOR));
 
-        JPanel panel = new JPanel();
+                menuItems.add(item);
 
-        panel.setOpaque(false);
+                menuPanel.add(item);
 
-        panel.setLayout(
-                new BorderLayout());
+                menuPanel.add(
+                                Box.createVerticalStrut(5));
 
-        panel.setBorder(
-                new EmptyBorder(10, 15, 20, 15));
+                // =====================================================
+                // DEFAULT ACTIVE
+                // =====================================================
 
-        // =========================
-        // INVITE CARD
-        // =========================
+                if (activeMenu == null &&
+                                page == SidebarPage.DASHBOARD) {
 
-        JPanel card = new JPanel();
+                        setActiveMenu(item);
+                }
+        }
 
-        card.setBackground(
-                PURPLE_COLOR);
+        // =========================================================
+        // ACTIVE MENU
+        // =========================================================
 
-        card.setPreferredSize(
-                new Dimension(238, 130));
+        public void setActiveMenu(
+                        JPanel selected) {
 
-        card.setMaximumSize(
-                new Dimension(238, 130));
+                if (activeMenu != null &&
+                                activeMenu != selected) {
 
-        card.setLayout(
-                new BorderLayout());
+                        activeMenu.setOpaque(false);
 
-        JLabel invite = new JLabel(
-                "Invite & Earn",
-                SwingConstants.CENTER);
+                        activeMenu.setBackground(null);
 
-        invite.setForeground(
-                Color.WHITE);
+                        updateMenuTextColor(
+                                        activeMenu,
+                                        TEXT_COLOR);
+                }
 
-        invite.setFont(
-                new Font(
-                        "Segoe UI",
-                        Font.BOLD,
-                        18));
+                activeMenu = selected;
 
-        card.add(
-                invite,
-                BorderLayout.CENTER);
+                if (activeMenu == null) {
+                        return;
+                }
 
-        panel.add(
-                card,
-                BorderLayout.CENTER);
+                activeMenu.setOpaque(true);
 
-        return panel;
-    }
+                activeMenu.setBackground(
+                                ACTIVE_COLOR);
+
+                updateMenuTextColor(
+                                activeMenu,
+                                new Color(37, 99, 235));
+
+                activeMenu.repaint();
+
+                menuPanel.revalidate();
+
+                menuPanel.repaint();
+        }
+
+        // =========================================================
+        // UPDATE TEXT COLOR
+        // =========================================================
+
+        private void updateMenuTextColor(
+                        JPanel item,
+                        Color color) {
+
+                for (Component component : item.getComponents()) {
+
+                        if (component instanceof JLabel label) {
+
+                                label.setForeground(color);
+                        }
+                }
+        }
+
+        // =========================================================
+        // NAVIGATION
+        // =========================================================
+
+        private void handleNavigation(
+                        SidebarPage page) {
+
+                if (sidebarListener != null) {
+
+                        sidebarListener.onPageSelected(page);
+
+                        return;
+                }
+
+                System.out.println(
+                                "GOMON Navigation: " + page);
+        }
+
+        // =========================================================
+        // BOTTOM PANEL
+        // =========================================================
+
+        private JPanel createBottomPanel() {
+
+                JPanel bottom = new JPanel(
+                                new BorderLayout());
+
+                bottom.setOpaque(false);
+
+                bottom.setBorder(
+                                new EmptyBorder(
+                                                10,
+                                                12,
+                                                20,
+                                                12));
+
+                // =====================================================
+                // HELP
+                // =====================================================
+
+                JPanel help = createBottomButton(
+                                "❓",
+                                "Help & Support",
+                                TEXT_COLOR);
+
+                help.addMouseListener(
+                                new MouseAdapter() {
+
+                                        @Override
+                                        public void mouseClicked(
+                                                        MouseEvent e) {
+
+                                                if (sidebarListener != null) {
+
+                                                        sidebarListener
+                                                                        .onPageSelected(
+                                                                                        SidebarPage.HELP);
+                                                }
+                                        }
+
+                                        @Override
+                                        public void mouseEntered(
+                                                        MouseEvent e) {
+
+                                                help.setOpaque(true);
+
+                                                help.setBackground(
+                                                                HOVER_COLOR);
+                                        }
+
+                                        @Override
+                                        public void mouseExited(
+                                                        MouseEvent e) {
+
+                                                help.setOpaque(false);
+                                        }
+                                });
+
+                // =====================================================
+                // LOGOUT
+                // =====================================================
+
+                JPanel logout = createBottomButton(
+                                "⇥",
+                                "Logout",
+                                LOGOUT_COLOR);
+
+                logout.addMouseListener(
+                                new MouseAdapter() {
+
+                                        @Override
+                                        public void mouseClicked(
+                                                        MouseEvent e) {
+
+                                                performLogout();
+                                        }
+
+                                        @Override
+                                        public void mouseEntered(
+                                                        MouseEvent e) {
+
+                                                logout.setOpaque(true);
+
+                                                logout.setBackground(
+                                                                new Color(
+                                                                                90,
+                                                                                40,
+                                                                                65));
+                                        }
+
+                                        @Override
+                                        public void mouseExited(
+                                                        MouseEvent e) {
+
+                                                logout.setOpaque(false);
+                                        }
+                                });
+
+                JPanel buttons = new JPanel(
+                                new GridLayout(
+                                                2,
+                                                1,
+                                                0,
+                                                5));
+
+                buttons.setOpaque(false);
+
+                buttons.add(help);
+
+                buttons.add(logout);
+
+                bottom.add(
+                                buttons,
+                                BorderLayout.CENTER);
+
+                return bottom;
+        }
+
+        // =========================================================
+        // BOTTOM BUTTON
+        // =========================================================
+
+        private JPanel createBottomButton(
+                        String icon,
+                        String title,
+                        Color textColor) {
+
+                JPanel panel = new JPanel(
+                                new BorderLayout(
+                                                12,
+                                                0));
+
+                panel.setOpaque(false);
+
+                panel.setPreferredSize(
+                                new Dimension(
+                                                245,
+                                                42));
+
+                panel.setBorder(
+                                new EmptyBorder(
+                                                0,
+                                                15,
+                                                0,
+                                                10));
+
+                JLabel iconLabel = new JLabel(icon);
+
+                iconLabel.setFont(
+                                new Font(
+                                                "Segoe UI Emoji",
+                                                Font.PLAIN,
+                                                18));
+
+                iconLabel.setForeground(
+                                textColor);
+
+                JLabel titleLabel = new JLabel(title);
+
+                titleLabel.setFont(
+                                new Font(
+                                                "Segoe UI",
+                                                Font.PLAIN,
+                                                14));
+
+                titleLabel.setForeground(
+                                textColor);
+
+                panel.add(
+                                iconLabel,
+                                BorderLayout.WEST);
+
+                panel.add(
+                                titleLabel,
+                                BorderLayout.CENTER);
+
+                panel.setCursor(
+                                Cursor.getPredefinedCursor(
+                                                Cursor.HAND_CURSOR));
+
+                return panel;
+        }
+
+        // =========================================================
+        // LOGOUT
+        // =========================================================
+
+        private void performLogout() {
+
+                SessionManager.logout();
+
+                java.awt.Window window = SwingUtilities.getWindowAncestor(this);
+
+                if (window != null) {
+
+                        window.dispose();
+                }
+
+                SwingUtilities.invokeLater(
+                                () -> {
+
+                                        LoginPage loginPage = new LoginPage();
+
+                                        loginPage.setLocationRelativeTo(null);
+
+                                        loginPage.setVisible(true);
+                                });
+        }
+
+        // =========================================================
+        // LISTENER
+        // =========================================================
+
+        public void setSidebarListener(
+                        SidebarListener listener) {
+
+                this.sidebarListener = listener;
+        }
+
+        public JPanel getActiveMenu() {
+
+                return activeMenu;
+        }
+
+        // =========================================================
+        // PAGE ENUM
+        // =========================================================
+
+        public enum SidebarPage {
+
+                DASHBOARD,
+
+                BOOK_RIDE,
+
+                MY_RIDES,
+
+                RIDE_HISTORY,
+
+                PAYMENTS,
+
+                MESSAGES,
+
+                NOTIFICATIONS,
+
+                FAVORITES,
+
+                SAFETY,
+
+                SETTINGS,
+
+                HELP
+        }
+
+        // =========================================================
+        // LISTENER
+        // =========================================================
+
+        public interface SidebarListener {
+
+                void onPageSelected(
+                                SidebarPage page);
+        }
 }

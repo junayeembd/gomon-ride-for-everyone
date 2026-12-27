@@ -3,17 +3,35 @@ package com.gomon.ui.driver;
 import java.awt.*;
 import javax.swing.*;
 
+import com.gomon.ui.driver.panels.ActiveRidePanel;
+import com.gomon.ui.driver.panels.RideHistoryPanel;
+import com.gomon.ui.driver.panels.RideRequestPanel;
+
 public class DriverDashboard extends JFrame {
 
     private DriverSidebarPanel sidebar;
     private DriverHeaderPanel header;
+
     private DriverDashboardHomePanel dashboard;
+
+    private JPanel mainPanel;
+    private JScrollPane currentScrollPane;
+
+    // Pages
+    private RideRequestPanel rideRequestPanel;
+    private RideHistoryPanel rideHistoryPanel;
+    private ActiveRidePanel activeRidePanel;
+
+    private static final Color BACKGROUND_COLOR = new Color(245, 247, 252);
 
     public DriverDashboard() {
 
         try {
+
             initialize();
+
         } catch (Exception e) {
+
             e.printStackTrace();
 
             JOptionPane.showMessageDialog(
@@ -22,80 +40,317 @@ public class DriverDashboard extends JFrame {
                     "Driver Dashboard Error",
                     JOptionPane.ERROR_MESSAGE);
         }
-
     }
+
+    // =========================================================
+    // INITIALIZE
+    // =========================================================
 
     private void initialize() {
 
-        setTitle("GOMON - Driver Dashboard");
+        setTitle(
+                "GOMON - Driver Dashboard");
 
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(
+                JFrame.EXIT_ON_CLOSE);
 
-        setExtendedState(JFrame.MAXIMIZED_BOTH);
+        setExtendedState(
+                JFrame.MAXIMIZED_BOTH);
 
-        setMinimumSize(new Dimension(1400, 850));
+        setMinimumSize(
+                new Dimension(
+                        1400,
+                        850));
 
         setLocationRelativeTo(null);
 
-        setLayout(new BorderLayout());
+        setLayout(
+                new BorderLayout());
 
-        // -----------------------------------------
-        // Sidebar
-        // -----------------------------------------
+        // =====================================================
+        // SIDEBAR
+        // =====================================================
 
         sidebar = new DriverSidebarPanel();
 
-        add(sidebar, BorderLayout.WEST);
+        add(
+                sidebar,
+                BorderLayout.WEST);
 
-        // -----------------------------------------
-        // Main Panel
-        // -----------------------------------------
+        // =====================================================
+        // MAIN PANEL
+        // =====================================================
 
-        JPanel mainPanel = new JPanel(new BorderLayout());
+        mainPanel = new JPanel(
+                new BorderLayout());
 
-        mainPanel.setBackground(new Color(245, 247, 252));
+        mainPanel.setBackground(
+                BACKGROUND_COLOR);
 
-        // -----------------------------------------
-        // Header
-        // -----------------------------------------
+        // =====================================================
+        // HEADER
+        // =====================================================
 
         header = new DriverHeaderPanel();
 
-        mainPanel.add(header, BorderLayout.NORTH);
+        mainPanel.add(
+                header,
+                BorderLayout.NORTH);
 
-        // -----------------------------------------
-        // Dashboard
-        // -----------------------------------------
+        // =====================================================
+        // PAGES
+        // =====================================================
 
         dashboard = new DriverDashboardHomePanel();
 
-        JScrollPane scroll = new JScrollPane(dashboard);
+        rideRequestPanel = new RideRequestPanel();
+
+        rideHistoryPanel = new RideHistoryPanel();
+
+        activeRidePanel = new ActiveRidePanel();
+
+        // =====================================================
+        // SIDEBAR NAVIGATION
+        // =====================================================
+
+        sidebar.setSidebarListener(
+                page -> {
+
+                    switch (page) {
+
+                        case DASHBOARD:
+
+                            showDashboardPage();
+
+                            break;
+
+                        case RIDE_REQUESTS:
+
+                            showRideRequestPage();
+
+                            break;
+
+                        case ACTIVE_RIDE:
+
+                            showActiveRidePage();
+
+                            break;
+
+                        case RIDE_HISTORY:
+
+                            showRideHistoryPage();
+
+                            break;
+
+                        default:
+
+                            JOptionPane.showMessageDialog(
+                                    this,
+                                    page + " page is coming soon.",
+                                    "GOMON",
+                                    JOptionPane.INFORMATION_MESSAGE);
+
+                            break;
+                    }
+                });
+
+        // =====================================================
+        // DEFAULT PAGE
+        // =====================================================
+
+        showDashboardPage();
+
+        // =====================================================
+        // ADD MAIN
+        // =====================================================
+
+        add(
+                mainPanel,
+                BorderLayout.CENTER);
+
+        SwingUtilities.invokeLater(
+                () -> {
+
+                    revalidate();
+                    repaint();
+
+                });
+    }
+
+    // =========================================================
+    // DASHBOARD
+    // =========================================================
+
+    private void showDashboardPage() {
+
+        showPage(
+                createScrollPane(
+                        dashboard));
+
+        SwingUtilities.invokeLater(
+                () -> {
+
+                    if (dashboard != null) {
+
+                        dashboard.revalidate();
+                        dashboard.repaint();
+                    }
+
+                    if (currentScrollPane != null) {
+
+                        currentScrollPane
+                                .getVerticalScrollBar()
+                                .setValue(0);
+                    }
+                });
+    }
+
+    // =========================================================
+    // RIDE REQUESTS
+    // =========================================================
+
+    private void showRideRequestPage() {
+
+        if (rideRequestPanel == null) {
+
+            rideRequestPanel = new RideRequestPanel();
+        }
+
+        rideRequestPanel.refreshRideRequests();
+
+        showPage(
+                createScrollPane(
+                        rideRequestPanel));
+    }
+
+    // =========================================================
+    // ACTIVE RIDE / MY TRIP
+    // =========================================================
+
+    private void showActiveRidePage() {
+
+        if (activeRidePanel == null) {
+
+            activeRidePanel = new ActiveRidePanel();
+        }
+
+        showPage(
+                createScrollPane(
+                        activeRidePanel));
+    }
+
+    // =========================================================
+    // RIDE HISTORY
+    // =========================================================
+
+    private void showRideHistoryPage() {
+
+        if (rideHistoryPanel == null) {
+
+            rideHistoryPanel = new RideHistoryPanel();
+        }
+
+        rideHistoryPanel.refreshRideHistory();
+
+        showPage(
+                createScrollPane(
+                        rideHistoryPanel));
+    }
+
+    // =========================================================
+    // CREATE SCROLL PANE
+    // =========================================================
+
+    private JScrollPane createScrollPane(
+            JPanel page) {
+
+        JScrollPane scroll = new JScrollPane(
+                page,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 
         scroll.setBorder(null);
 
-        scroll.getViewport().setBackground(new Color(245, 247, 252));
+        scroll.setOpaque(true);
 
-        scroll.getVerticalScrollBar().setUnitIncrement(18);
+        scroll.setBackground(
+                BACKGROUND_COLOR);
 
-        scroll.getHorizontalScrollBar().setUnitIncrement(18);
+        scroll.getViewport()
+                .setOpaque(true);
 
-        scroll.setHorizontalScrollBarPolicy(
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.getViewport()
+                .setBackground(
+                        BACKGROUND_COLOR);
 
-        scroll.setVerticalScrollBarPolicy(
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.getVerticalScrollBar()
+                .setUnitIncrement(18);
 
-        mainPanel.add(scroll, BorderLayout.CENTER);
+        scroll.getHorizontalScrollBar()
+                .setUnitIncrement(18);
 
-        // -----------------------------------------
-        SwingUtilities.invokeLater(() -> {
-            scroll.getVerticalScrollBar().setValue(0);
-            scroll.revalidate();
-            scroll.repaint();
-        });
-
-        add(mainPanel, BorderLayout.CENTER);
-
+        return scroll;
     }
 
+    // =========================================================
+    // PAGE SWITCHER
+    // =========================================================
+
+    private void showPage(
+            JScrollPane newScrollPane) {
+
+        if (newScrollPane == null) {
+
+            return;
+        }
+
+        // Remove old page
+        if (currentScrollPane != null) {
+
+            mainPanel.remove(
+                    currentScrollPane);
+        }
+
+        // New page
+        currentScrollPane = newScrollPane;
+
+        mainPanel.add(
+                currentScrollPane,
+                BorderLayout.CENTER);
+
+        mainPanel.revalidate();
+
+        mainPanel.repaint();
+
+        SwingUtilities.invokeLater(
+                () -> {
+
+                    currentScrollPane
+                            .getVerticalScrollBar()
+                            .setValue(0);
+
+                    currentScrollPane.revalidate();
+
+                    currentScrollPane.repaint();
+                });
+    }
+
+    // =========================================================
+    // GETTERS
+    // =========================================================
+
+    public DriverSidebarPanel getSidebar() {
+
+        return sidebar;
+    }
+
+    public DriverHeaderPanel getHeader() {
+
+        return header;
+    }
+
+    public DriverDashboardHomePanel getDashboard() {
+
+        return dashboard;
+    }
 }

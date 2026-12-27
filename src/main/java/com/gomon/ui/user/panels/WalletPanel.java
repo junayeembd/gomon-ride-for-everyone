@@ -14,12 +14,17 @@ public class WalletPanel extends ShadowCard {
 
     public WalletPanel() {
 
+        // Fixed dashboard height; width remains responsive.
+        setPreferredSize(new Dimension(360, 165));
+        setMinimumSize(new Dimension(280, 165));
+        setMaximumSize(new Dimension(Integer.MAX_VALUE, 165));
+
         setLayout(new BorderLayout());
         setCardColor(Color.WHITE);
 
         JPanel root = new JPanel(new BorderLayout(15, 0));
         root.setOpaque(false);
-        root.setBorder(new EmptyBorder(18, 18, 18, 18));
+        root.setBorder(new EmptyBorder(15, 16, 15, 16));
 
         // =====================================
         // Left Side
@@ -28,13 +33,14 @@ public class WalletPanel extends ShadowCard {
         JPanel left = new JPanel();
         left.setOpaque(false);
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
+        left.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel title = new JLabel("GOMON Wallet");
         title.setFont(new Font("Segoe UI", Font.BOLD, 16));
         title.setForeground(new Color(55, 55, 55));
 
         JLabel balance = new JLabel("৳ 1,250");
-        balance.setFont(new Font("Segoe UI", Font.BOLD, 28));
+        balance.setFont(new Font("Segoe UI", Font.BOLD, 26));
         balance.setForeground(new Color(35, 35, 35));
 
         JLabel available = new JLabel("Available Balance");
@@ -43,7 +49,9 @@ public class WalletPanel extends ShadowCard {
 
         addMoneyButton = new RoundedButton("+ Add Money");
         addMoneyButton.setAlignmentX(Component.LEFT_ALIGNMENT);
-        addMoneyButton.setMaximumSize(new Dimension(160, 42));
+        addMoneyButton.setPreferredSize(new Dimension(150, 40));
+        addMoneyButton.setMinimumSize(new Dimension(140, 40));
+        addMoneyButton.setMaximumSize(new Dimension(160, 40));
 
         left.add(title);
         left.add(Box.createVerticalStrut(6));
@@ -61,7 +69,10 @@ public class WalletPanel extends ShadowCard {
         right.setOpaque(false);
 
         JLabel walletIcon = new JLabel("💳");
-        walletIcon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 46));
+        walletIcon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 40));
+        walletIcon.setPreferredSize(new Dimension(55, 55));
+        walletIcon.setMinimumSize(new Dimension(55, 55));
+        walletIcon.setMaximumSize(new Dimension(55, 55));
 
         right.add(walletIcon);
 
