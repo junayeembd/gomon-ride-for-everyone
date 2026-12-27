@@ -183,6 +183,10 @@ public class DriverDashboard extends JFrame {
 
     private void showDashboardPage() {
 
+        if (dashboard != null) {
+            dashboard.refreshDashboard();
+        }
+
         showPage(
                 createScrollPane(
                         dashboard));
@@ -233,6 +237,8 @@ public class DriverDashboard extends JFrame {
 
             activeRidePanel = new ActiveRidePanel();
         }
+
+        activeRidePanel.refreshActiveRide();
 
         showPage(
                 createScrollPane(

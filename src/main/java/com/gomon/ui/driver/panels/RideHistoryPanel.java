@@ -9,10 +9,14 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
 import com.gomon.database.DatabaseConnection;
+import com.gomon.model.RideSummary;
 import com.gomon.model.User;
 import com.gomon.session.SessionManager;
+import com.gomon.service.DriverRideService;
 
 public class RideHistoryPanel extends JPanel {
+
+    private final DriverRideService rideService = new DriverRideService();
 
     private JPanel rideContainer;
     private JScrollPane scrollPane;
@@ -244,7 +248,7 @@ public class RideHistoryPanel extends JPanel {
         // LOAD
         // =====================================================
 
-        loadRideHistory();
+        loadRideHistoryAsync();
     }
 
     // =========================================================
@@ -252,6 +256,11 @@ public class RideHistoryPanel extends JPanel {
     // =========================================================
 
     private void loadRideHistory() {
+
+        if (SwingUtilities.isEventDispatchThread()) {
+            loadRideHistoryAsync();
+            return;
+        }
 
         rideContainer.removeAll();
 
@@ -406,6 +415,71 @@ public class RideHistoryPanel extends JPanel {
     // =========================================================
     // RIDE CARD
     // =========================================================
+
+    private void loadRideHistoryAsync() {
+        User user = SessionManager.getCurrentUser();
+        if (user == null || user.getId() <= 0) {
+            showEmptyMessage("Driver session not found.");
+            refreshUI();
+            return;
+        }
+
+        rideContainer.removeAll();
+        showEmptyMessage("Loading ride history...");
+        refreshUI();
+        final int driverId = user.getId();
+
+        new SwingWorker<java.util.List<RideSummary>, Void>() {
+            @Override
+            protected java.util.List<RideSummary> doInBackground() {
+                return rideService.getRideHistory(driverId);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    renderRideHistory(get());
+                } catch (Exception e) {
+                    showEmptyMessage("Unable to load ride history.");
+                    refreshUI();
+                }
+            }
+        }.execute();
+    }
+
+    private void renderRideHistory(java.util.List<RideSummary> rides) {
+        rideContainer.removeAll();
+        double totalEarnings = 0;
+        for (RideSummary ride : rides) {
+            if (ride.isCompleted()) {
+                totalEarnings += ride.getFinalFare() > 0
+                        ? ride.getFinalFare()
+                        : ride.getFare();
+            }
+            JPanel card = createRideCard(
+                    ride.getId(),
+                    ride.getPassengerName(),
+                    ride.getPassengerPhone(),
+                    ride.getPickupLocation(),
+                    ride.getDropLocation(),
+                    ride.getVehicleType(),
+                    ride.getFare(),
+                    ride.getFinalFare(),
+                    ride.getDistance(),
+                    ride.getRideStatus(),
+                    ride.getRequestedAt() == null ? "" : ride.getRequestedAt().toString(),
+                    ride.getCompletedAt() == null ? "" : ride.getCompletedAt().toString());
+            card.setAlignmentX(Component.LEFT_ALIGNMENT);
+            rideContainer.add(card);
+            rideContainer.add(Box.createVerticalStrut(15));
+        }
+        totalRidesLabel.setText(String.valueOf(rides.size()));
+        totalEarningsLabel.setText(String.format("৳%.0f", totalEarnings));
+        if (rides.isEmpty()) {
+            showEmptyMessage("No completed or cancelled rides found.");
+        }
+        refreshUI();
+    }
 
     private JPanel createRideCard(
             int rideId,
@@ -903,6 +977,63 @@ public class RideHistoryPanel extends JPanel {
     private void showRideDetails(
             int rideId) {
 
+        if (SwingUtilities.isEventDispatchThread()) {
+            User currentUser = SessionManager.getCurrentUser();
+            if (currentUser == null || currentUser.getId() <= 0) {
+                return;
+            }
+            final int driverId = currentUser.getId();
+            new SwingWorker<RideSummary, Void>() {
+                @Override
+                protected RideSummary doInBackground() {
+                    return rideService.getRideById(rideId, driverId);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        RideSummary ride = get();
+                        if (ride == null) {
+                            JOptionPane.showMessageDialog(
+                                    RideHistoryPanel.this,
+                                    "Ride not found.",
+                                    "Ride Details",
+                                    JOptionPane.WARNING_MESSAGE);
+                            return;
+                        }
+                        String message = "Passenger: "
+                                + safeText(ride.getPassengerName(), "Passenger")
+                                + "\nPhone: "
+                                + safeText(ride.getPassengerPhone(), "Unavailable")
+                                + "\n\nPickup: "
+                                + safeText(ride.getPickupLocation(), "—")
+                                + "\nDrop: "
+                                + safeText(ride.getDropLocation(), "—")
+                                + "\nVehicle: "
+                                + safeText(ride.getVehicleType(), "—")
+                                + "\nFare: ৳"
+                                + String.format("%.0f", ride.getFare())
+                                + "\nDistance: "
+                                + String.format("%.1f km", ride.getDistance())
+                                + "\nStatus: "
+                                + safeText(ride.getRideStatus(), "—");
+                        JOptionPane.showMessageDialog(
+                                RideHistoryPanel.this,
+                                message,
+                                "Ride Details",
+                                JOptionPane.INFORMATION_MESSAGE);
+                    } catch (Exception e) {
+                        JOptionPane.showMessageDialog(
+                                RideHistoryPanel.this,
+                                "Unable to load ride details.",
+                                "Database Error",
+                                JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            }.execute();
+            return;
+        }
+
         String sql = "SELECT " +
                 "a.full_name, " +
                 "a.phone, " +
@@ -1084,8 +1215,7 @@ public class RideHistoryPanel extends JPanel {
     // =========================================================
 
     public void refreshRideHistory() {
-
-        loadRideHistory();
+        loadRideHistoryAsync();
     }
 
     private void refreshUI() {

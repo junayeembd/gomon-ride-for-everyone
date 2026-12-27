@@ -161,6 +161,33 @@ public class DriverDashboardDAO {
         return 0;
     }
 
+    public int getPendingRideRequests(int driverId) {
+
+        String sql = "SELECT COUNT(*) " +
+                "FROM rides r " +
+                "JOIN account a ON a.id = ? " +
+                "JOIN driver_info di ON di.account_id = a.id " +
+                "WHERE a.role = 'DRIVER' " +
+                "AND a.status = 'ACTIVE' " +
+                "AND r.ride_status = 'REQUESTED' " +
+                "AND r.driver_account_id IS NULL " +
+                "AND UPPER(r.vehicle_type) = UPPER(di.vehicle_type)";
+
+        try (Connection con = DatabaseConnection.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, driverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Unable to count matching ride requests.");
+        }
+        return 0;
+    }
+
     // =========================================================
     // CHECK DRIVER
     // =========================================================

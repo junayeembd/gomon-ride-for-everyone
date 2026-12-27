@@ -22,6 +22,20 @@ public class RideSummary {
 
     private LocalDateTime requestedAt;
 
+    private String passengerName;
+
+    private String passengerPhone;
+
+    private double distance;
+
+    private double finalFare;
+
+    private LocalDateTime acceptedAt;
+
+    private LocalDateTime startedAt;
+
+    private LocalDateTime completedAt;
+
     // =========================================================
     // CONSTRUCTOR
     // =========================================================
@@ -48,6 +62,33 @@ public class RideSummary {
         this.rideStatus = rideStatus;
 
         this.requestedAt = requestedAt;
+    }
+
+    public RideSummary(
+            int id,
+            String pickupLocation,
+            String dropLocation,
+            String vehicleType,
+            double fare,
+            String rideStatus,
+            LocalDateTime requestedAt,
+            String passengerName,
+            String passengerPhone,
+            double distance,
+            double finalFare,
+            LocalDateTime acceptedAt,
+            LocalDateTime startedAt,
+            LocalDateTime completedAt) {
+
+        this(id, pickupLocation, dropLocation, vehicleType, fare,
+                rideStatus, requestedAt);
+        this.passengerName = passengerName;
+        this.passengerPhone = passengerPhone;
+        this.distance = distance;
+        this.finalFare = finalFare;
+        this.acceptedAt = acceptedAt;
+        this.startedAt = startedAt;
+        this.completedAt = completedAt;
     }
 
     // =========================================================
@@ -87,6 +128,34 @@ public class RideSummary {
     public LocalDateTime getRequestedAt() {
 
         return requestedAt;
+    }
+
+    public String getPassengerName() {
+        return passengerName;
+    }
+
+    public String getPassengerPhone() {
+        return passengerPhone;
+    }
+
+    public double getDistance() {
+        return distance;
+    }
+
+    public double getFinalFare() {
+        return finalFare;
+    }
+
+    public LocalDateTime getAcceptedAt() {
+        return acceptedAt;
+    }
+
+    public LocalDateTime getStartedAt() {
+        return startedAt;
+    }
+
+    public LocalDateTime getCompletedAt() {
+        return completedAt;
     }
 
     // =========================================================

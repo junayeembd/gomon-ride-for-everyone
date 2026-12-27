@@ -1,16 +1,13 @@
 package com.gomon.ui.driver.panels;
 
 import java.awt.*;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
-import com.gomon.database.DatabaseConnection;
+import com.gomon.model.RideSummary;
 import com.gomon.model.User;
 import com.gomon.session.SessionManager;
+import com.gomon.service.DriverRideService;
 import com.gomon.ui.components.ShadowCard;
 
 public class RideRequestPanel extends JPanel {
@@ -21,6 +18,7 @@ public class RideRequestPanel extends JPanel {
 
         private JPanel requestContainer;
         private JScrollPane scrollPane;
+        private final DriverRideService rideService = new DriverRideService();
 
         // =========================================================
         // CONSTRUCTOR
@@ -206,8 +204,6 @@ public class RideRequestPanel extends JPanel {
 
         private void loadRideRequests() {
 
-                requestContainer.removeAll();
-
                 User currentUser = SessionManager.getCurrentUser();
 
                 if (currentUser == null ||
@@ -223,178 +219,53 @@ public class RideRequestPanel extends JPanel {
 
                 int driverId = currentUser.getId();
 
-                // =====================================================
-                // FIRST GET DRIVER VEHICLE TYPE
-                // =====================================================
+                requestContainer.removeAll();
+                showEmptyMessage("Loading ride requests...");
+                refreshUI();
 
-                String vehicleType = getDriverVehicleType(
-                                driverId);
-
-                if (vehicleType == null ||
-                                vehicleType.isBlank()) {
-
-                        showEmptyMessage(
-                                        "Vehicle information not found.");
-
-                        refreshUI();
-
-                        return;
-                }
-
-                // =====================================================
-                // LOAD MATCHING REQUESTS
-                // =====================================================
-
-                String sql = "SELECT " +
-                                "r.id, " +
-                                "r.user_account_id, " +
-                                "a.full_name, " +
-                                "a.phone, " +
-                                "r.pickup_location, " +
-                                "r.drop_location, " +
-                                "r.vehicle_type, " +
-                                "r.estimated_fare, " +
-                                "r.final_fare, " +
-                                "r.distance, " +
-                                "r.requested_at " +
-                                "FROM rides r " +
-                                "JOIN account a " +
-                                "ON r.user_account_id = a.id " +
-                                "WHERE r.ride_status = 'REQUESTED' " +
-                                "AND r.driver_account_id IS NULL " +
-                                "AND UPPER(r.vehicle_type) = UPPER(?) " +
-                                "ORDER BY r.requested_at DESC";
-
-                int count = 0;
-
-                try (
-                                Connection con = DatabaseConnection.getConnection();
-
-                                PreparedStatement ps = con.prepareStatement(sql)) {
-
-                        ps.setString(
-                                        1,
-                                        vehicleType);
-
-                        try (
-                                        ResultSet rs = ps.executeQuery()) {
-
-                                while (rs.next()) {
-
-                                        count++;
-
-                                        int rideId = rs.getInt("id");
-
-                                        String riderName = rs.getString(
-                                                        "full_name");
-
-                                        String phone = rs.getString(
-                                                        "phone");
-
-                                        String pickup = rs.getString(
-                                                        "pickup_location");
-
-                                        String drop = rs.getString(
-                                                        "drop_location");
-
-                                        String rideVehicle = rs.getString(
-                                                        "vehicle_type");
-
-                                        double estimatedFare = rs.getDouble(
-                                                        "estimated_fare");
-
-                                        double finalFare = rs.getDouble(
-                                                        "final_fare");
-
-                                        double distance = rs.getDouble(
-                                                        "distance");
-
-                                        TimestampData timestamp = new TimestampData(
-                                                        rs.getString(
-                                                                        "requested_at"));
-
-                                        JPanel card = createRequestCard(
-                                                        rideId,
-                                                        riderName,
-                                                        phone,
-                                                        pickup,
-                                                        drop,
-                                                        rideVehicle,
-                                                        estimatedFare,
-                                                        finalFare,
-                                                        distance,
-                                                        timestamp.value);
-
-                                        card.setAlignmentX(
-                                                        Component.LEFT_ALIGNMENT);
-
-                                        requestContainer.add(card);
-
-                                        requestContainer.add(
-                                                        Box.createVerticalStrut(
-                                                                        15));
-                                }
+                new SwingWorker<java.util.List<RideSummary>, Void>() {
+                        @Override
+                        protected java.util.List<RideSummary> doInBackground() {
+                                return rideService.getAvailableRideRequests(driverId);
                         }
 
-                } catch (Exception e) {
-
-                        e.printStackTrace();
-
-                        showEmptyMessage(
-                                        "Unable to load ride requests.\n"
-                                                        + e.getMessage());
-                }
-
-                // =====================================================
-                // NO REQUEST
-                // =====================================================
-
-                if (count == 0) {
-
-                        showEmptyMessage(
-                                        "No ride requests available for your vehicle.");
-                }
-
-                refreshUI();
+                        @Override
+                        protected void done() {
+                                try {
+                                        renderRideRequests(get());
+                                } catch (Exception e) {
+                                        showEmptyMessage("Unable to load ride requests.");
+                                        refreshUI();
+                                }
+                        }
+                }.execute();
         }
 
-        // =========================================================
-        // GET DRIVER VEHICLE TYPE
-        // =========================================================
-
-        private String getDriverVehicleType(
-                        int driverId) {
-
-                String sql = "SELECT di.vehicle_type " +
-                                "FROM driver_info di " +
-                                "WHERE di.account_id = ? " +
-                                "LIMIT 1";
-
-                try (
-                                Connection con = DatabaseConnection.getConnection();
-
-                                PreparedStatement ps = con.prepareStatement(sql)) {
-
-                        ps.setInt(
-                                        1,
-                                        driverId);
-
-                        try (
-                                        ResultSet rs = ps.executeQuery()) {
-
-                                if (rs.next()) {
-
-                                        return rs.getString(
-                                                        "vehicle_type");
-                                }
+        private void renderRideRequests(java.util.List<RideSummary> rides) {
+                requestContainer.removeAll();
+                if (rides.isEmpty()) {
+                        showEmptyMessage("No ride requests available for your vehicle.");
+                } else {
+                        for (RideSummary ride : rides) {
+                                JPanel card = createRequestCard(
+                                                ride.getId(),
+                                                ride.getPassengerName(),
+                                                ride.getPassengerPhone(),
+                                                ride.getPickupLocation(),
+                                                ride.getDropLocation(),
+                                                ride.getVehicleType(),
+                                                ride.getFare(),
+                                                ride.getFinalFare(),
+                                                ride.getDistance(),
+                                                ride.getRequestedAt() == null
+                                                                ? ""
+                                                                : ride.getRequestedAt().toString());
+                                card.setAlignmentX(Component.LEFT_ALIGNMENT);
+                                requestContainer.add(card);
+                                requestContainer.add(Box.createVerticalStrut(15));
                         }
-
-                } catch (Exception e) {
-
-                        e.printStackTrace();
                 }
-
-                return null;
+                refreshUI();
         }
 
         // =========================================================
@@ -820,61 +691,38 @@ public class RideRequestPanel extends JPanel {
 
                 int driverId = currentUser.getId();
 
-                String sql = "UPDATE rides " +
-                                "SET driver_account_id = ?, " +
-                                "ride_status = 'ACCEPTED', " +
-                                "accepted_at = CURRENT_TIMESTAMP " +
-                                "WHERE id = ? " +
-                                "AND ride_status = 'REQUESTED' " +
-                                "AND driver_account_id IS NULL";
+                acceptButton.setEnabled(false);
+                viewButton.setEnabled(false);
 
-                try (
-                                Connection con = DatabaseConnection.getConnection();
-
-                                PreparedStatement ps = con.prepareStatement(sql)) {
-
-                        ps.setInt(
-                                        1,
-                                        driverId);
-
-                        ps.setInt(
-                                        2,
-                                        rideId);
-
-                        int updated = ps.executeUpdate();
-
-                        if (updated == 1) {
-
-                                JOptionPane.showMessageDialog(
-                                                this,
-                                                "Ride accepted successfully!",
-                                                "Ride Accepted",
-                                                JOptionPane.INFORMATION_MESSAGE);
-
-                                loadRideRequests();
-
-                        } else {
-
-                                JOptionPane.showMessageDialog(
-                                                this,
-                                                "This ride is no longer available.",
-                                                "Ride Request",
-                                                JOptionPane.WARNING_MESSAGE);
-
-                                loadRideRequests();
+                new SwingWorker<DriverRideService.ActionResult, Void>() {
+                        @Override
+                        protected DriverRideService.ActionResult doInBackground() {
+                                return rideService.acceptRide(rideId, driverId);
                         }
 
-                } catch (Exception e) {
-
-                        e.printStackTrace();
-
-                        JOptionPane.showMessageDialog(
-                                        this,
-                                        "Failed to accept ride.\n"
-                                                        + e.getMessage(),
-                                        "Database Error",
-                                        JOptionPane.ERROR_MESSAGE);
-                }
+                        @Override
+                        protected void done() {
+                                try {
+                                        DriverRideService.ActionResult result = get();
+                                        JOptionPane.showMessageDialog(
+                                                        RideRequestPanel.this,
+                                                        result.getMessage(),
+                                                        result.isSuccess() ? "Ride Accepted" : "Ride Request",
+                                                        result.isSuccess()
+                                                                        ? JOptionPane.INFORMATION_MESSAGE
+                                                                        : JOptionPane.WARNING_MESSAGE);
+                                        loadRideRequests();
+                                } catch (Exception e) {
+                                        acceptButton.setEnabled(true);
+                                        viewButton.setEnabled(true);
+                                        JOptionPane.showMessageDialog(
+                                                        RideRequestPanel.this,
+                                                        "Unable to accept ride. Please try again.",
+                                                        "Database Error",
+                                                        JOptionPane.ERROR_MESSAGE);
+                                }
+                        }
+                }.execute();
         }
 
         // =========================================================
@@ -883,112 +731,60 @@ public class RideRequestPanel extends JPanel {
 
         private void showRideDetails(
                         int rideId) {
+                User currentUser = SessionManager.getCurrentUser();
+                if (currentUser == null || currentUser.getId() <= 0) {
+                        return;
+                }
+                final int driverId = currentUser.getId();
 
-                String sql = "SELECT " +
-                                "a.full_name, " +
-                                "a.phone, " +
-                                "r.pickup_location, " +
-                                "r.drop_location, " +
-                                "r.vehicle_type, " +
-                                "r.estimated_fare, " +
-                                "r.final_fare, " +
-                                "r.distance, " +
-                                "r.ride_status, " +
-                                "r.requested_at " +
-                                "FROM rides r " +
-                                "JOIN account a " +
-                                "ON r.user_account_id = a.id " +
-                                "WHERE r.id = ?";
+                new SwingWorker<RideSummary, Void>() {
+                        @Override
+                        protected RideSummary doInBackground() {
+                                return rideService.getRideById(rideId, driverId);
+                        }
 
-                try (
-                                Connection con = DatabaseConnection.getConnection();
-
-                                PreparedStatement ps = con.prepareStatement(sql)) {
-
-                        ps.setInt(
-                                        1,
-                                        rideId);
-
-                        try (
-                                        ResultSet rs = ps.executeQuery()) {
-
-                                if (rs.next()) {
-
+                        @Override
+                        protected void done() {
+                                try {
+                                        RideSummary ride = get();
+                                        if (ride == null) {
+                                                JOptionPane.showMessageDialog(
+                                                                RideRequestPanel.this,
+                                                                "Ride not found.",
+                                                                "Ride Details",
+                                                                JOptionPane.WARNING_MESSAGE);
+                                                return;
+                                        }
                                         String message = "Passenger: "
-                                                        + safeText(
-                                                                        rs.getString(
-                                                                                        "full_name"),
-                                                                        "Passenger")
-                                                        + "\n"
-                                                        + "Phone: "
-                                                        + safeText(
-                                                                        rs.getString(
-                                                                                        "phone"),
-                                                                        "Unavailable")
-                                                        + "\n\n"
-                                                        + "Pickup: "
-                                                        + safeText(
-                                                                        rs.getString(
-                                                                                        "pickup_location"),
-                                                                        "—")
-                                                        + "\n"
-                                                        + "Drop: "
-                                                        + safeText(
-                                                                        rs.getString(
-                                                                                        "drop_location"),
-                                                                        "—")
-                                                        + "\n"
-                                                        + "Vehicle: "
-                                                        + safeText(
-                                                                        rs.getString(
-                                                                                        "vehicle_type"),
-                                                                        "—")
-                                                        + "\n"
-                                                        + "Estimated Fare: ৳"
-                                                        + String.format(
-                                                                        "%.0f",
-                                                                        rs.getDouble(
-                                                                                        "estimated_fare"))
-                                                        + "\n"
-                                                        + "Distance: "
-                                                        + String.format(
-                                                                        "%.1f km",
-                                                                        rs.getDouble(
-                                                                                        "distance"))
-                                                        + "\n"
-                                                        + "Status: "
-                                                        + safeText(
-                                                                        rs.getString(
-                                                                                        "ride_status"),
-                                                                        "—");
-
+                                                        + safeText(ride.getPassengerName(), "Passenger")
+                                                        + "\nPhone: "
+                                                        + safeText(ride.getPassengerPhone(), "Unavailable")
+                                                        + "\n\nPickup: "
+                                                        + safeText(ride.getPickupLocation(), "—")
+                                                        + "\nDrop: "
+                                                        + safeText(ride.getDropLocation(), "—")
+                                                        + "\nVehicle: "
+                                                        + safeText(ride.getVehicleType(), "—")
+                                                        + "\nEstimated Fare: ৳"
+                                                        + String.format("%.0f", ride.getFare())
+                                                        + "\nDistance: "
+                                                        + String.format("%.1f km", ride.getDistance())
+                                                        + "\nStatus: "
+                                                        + safeText(ride.getRideStatus(), "—");
                                         JOptionPane.showMessageDialog(
-                                                        this,
+                                                        RideRequestPanel.this,
                                                         message,
                                                         "Ride Details",
                                                         JOptionPane.INFORMATION_MESSAGE);
-
-                                } else {
-
+                                } catch (Exception e) {
                                         JOptionPane.showMessageDialog(
-                                                        this,
-                                                        "Ride not found.",
-                                                        "Ride Details",
-                                                        JOptionPane.WARNING_MESSAGE);
+                                                        RideRequestPanel.this,
+                                                        "Unable to load ride details.",
+                                                        "Database Error",
+                                                        JOptionPane.ERROR_MESSAGE);
                                 }
                         }
-
-                } catch (Exception e) {
-
-                        e.printStackTrace();
-
-                        JOptionPane.showMessageDialog(
-                                        this,
-                                        "Unable to load ride details.\n"
-                                                        + e.getMessage(),
-                                        "Database Error",
-                                        JOptionPane.ERROR_MESSAGE);
-                }
+                }.execute();
         }
 
         // =========================================================

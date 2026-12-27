@@ -769,6 +769,383 @@ public class RideDAO {
         return rides;
     }
 
+    /**
+     * Returns requests compatible with an active driver's registered vehicle.
+     * The driver account and driver_info row must both exist and the account
+     * must be ACTIVE.
+     */
+    public List<RideSummary> getAvailableRideRequests(int driverId) {
+
+        List<RideSummary> rides = new ArrayList<>();
+
+        String sql = """
+                SELECT
+                    r.id,
+                    r.pickup_location,
+                    r.drop_location,
+                    r.vehicle_type,
+                    COALESCE(NULLIF(r.final_fare, 0), r.estimated_fare, 0) AS fare,
+                    r.final_fare,
+                    r.distance,
+                    r.ride_status,
+                    r.requested_at,
+                    a.full_name AS passenger_name,
+                    a.phone AS passenger_phone
+                FROM rides r
+                JOIN account a ON a.id = r.user_account_id
+                JOIN account d ON d.id = ?
+                JOIN driver_info di ON di.account_id = d.id
+                WHERE d.role = 'DRIVER'
+                  AND d.status = 'ACTIVE'
+                  AND r.ride_status = 'REQUESTED'
+                  AND r.driver_account_id IS NULL
+                  AND UPPER(r.vehicle_type) = UPPER(di.vehicle_type)
+                ORDER BY r.requested_at DESC, r.id DESC
+                """;
+
+        try (Connection con = DatabaseConnection.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, driverId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    rides.add(mapDriverRideSummary(rs));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Unable to load driver ride requests.");
+        }
+
+        return rides;
+    }
+
+    /**
+     * Atomically assigns a requested ride to a driver. Return values:
+     * 1 success, 0 ride unavailable, -2 driver already has an active ride,
+     * -3 invalid/inactive driver, -4 vehicle mismatch, -1 database error.
+     */
+    public int acceptRideAtomically(int rideId, int driverId) {
+
+        String driverSql = """
+                SELECT a.id, di.vehicle_type
+                FROM account a
+                JOIN driver_info di ON di.account_id = a.id
+                WHERE a.id = ?
+                  AND a.role = 'DRIVER'
+                  AND a.status = 'ACTIVE'
+                FOR UPDATE
+                """;
+        String activeRideSql = """
+                SELECT id
+                FROM rides
+                WHERE driver_account_id = ?
+                  AND ride_status IN ('ACCEPTED', 'DRIVER_ON_WAY', 'STARTED')
+                LIMIT 1
+                FOR UPDATE
+                """;
+        String rideSql = """
+                SELECT id, vehicle_type, ride_status, driver_account_id
+                FROM rides
+                WHERE id = ?
+                FOR UPDATE
+                """;
+        String updateSql = """
+                UPDATE rides
+                SET driver_account_id = ?,
+                    ride_status = 'ACCEPTED',
+                    accepted_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                  AND ride_status = 'REQUESTED'
+                  AND driver_account_id IS NULL
+                """;
+
+        try (Connection con = DatabaseConnection.getConnection()) {
+            if (con == null) {
+                return -1;
+            }
+
+            boolean originalAutoCommit = con.getAutoCommit();
+            try {
+                con.setAutoCommit(false);
+
+                String vehicleType;
+                try (PreparedStatement ps = con.prepareStatement(driverSql)) {
+                    ps.setInt(1, driverId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            con.rollback();
+                            return -3;
+                        }
+                        vehicleType = rs.getString("vehicle_type");
+                    }
+                }
+
+                try (PreparedStatement ps = con.prepareStatement(activeRideSql)) {
+                    ps.setInt(1, driverId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            con.rollback();
+                            return -2;
+                        }
+                    }
+                }
+
+                String requestedVehicle;
+                String status;
+                try (PreparedStatement ps = con.prepareStatement(rideSql)) {
+                    ps.setInt(1, rideId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            con.rollback();
+                            return 0;
+                        }
+                        requestedVehicle = rs.getString("vehicle_type");
+                        status = rs.getString("ride_status");
+                    }
+                }
+
+                if (!"REQUESTED".equalsIgnoreCase(status)) {
+                    con.rollback();
+                    return 0;
+                }
+                if (vehicleType == null || requestedVehicle == null
+                        || !vehicleType.equalsIgnoreCase(requestedVehicle)) {
+                    con.rollback();
+                    return -4;
+                }
+
+                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                    ps.setInt(1, driverId);
+                    ps.setInt(2, rideId);
+                    if (ps.executeUpdate() != 1) {
+                        con.rollback();
+                        return 0;
+                    }
+                }
+
+                con.commit();
+                return 1;
+            } catch (SQLException e) {
+                try {
+                    con.rollback();
+                } catch (SQLException ignored) {
+                }
+                System.err.println("Unable to accept driver ride.");
+                return -1;
+            } finally {
+                try {
+                    con.setAutoCommit(originalAutoCommit);
+                } catch (SQLException ignored) {
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Unable to accept driver ride.");
+            return -1;
+        }
+    }
+
+    /**
+     * Advances only the legal driver-owned status transition. DRIVER_ON_WAY
+     * has no matching timestamp column in the existing rides schema, so only
+     * the enum status is updated for that transition.
+     */
+    public int transitionDriverRide(int rideId, int driverId,
+            String expectedStatus, String nextStatus) {
+
+        if (!isValidDriverTransition(expectedStatus, nextStatus)) {
+            return -2;
+        }
+
+        String lockSql = """
+                SELECT a.id
+                FROM account a
+                JOIN driver_info di ON di.account_id = a.id
+                WHERE a.id = ?
+                  AND a.role = 'DRIVER'
+                  AND a.status = 'ACTIVE'
+                FOR UPDATE
+                """;
+        String rideSql = """
+                SELECT ride_status
+                FROM rides
+                WHERE id = ?
+                  AND driver_account_id = ?
+                FOR UPDATE
+                """;
+        String updateSql = transitionUpdateSql(nextStatus);
+
+        try (Connection con = DatabaseConnection.getConnection()) {
+            if (con == null) {
+                return -1;
+            }
+            boolean originalAutoCommit = con.getAutoCommit();
+            try {
+                con.setAutoCommit(false);
+
+                try (PreparedStatement ps = con.prepareStatement(lockSql)) {
+                    ps.setInt(1, driverId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            con.rollback();
+                            return -3;
+                        }
+                    }
+                }
+
+                try (PreparedStatement ps = con.prepareStatement(rideSql)) {
+                    ps.setInt(1, rideId);
+                    ps.setInt(2, driverId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()
+                                || !expectedStatus.equalsIgnoreCase(rs.getString("ride_status"))) {
+                            con.rollback();
+                            return 0;
+                        }
+                    }
+                }
+
+                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                    ps.setInt(1, rideId);
+                    ps.setInt(2, driverId);
+                    if (ps.executeUpdate() != 1) {
+                        con.rollback();
+                        return 0;
+                    }
+                }
+                con.commit();
+                return 1;
+            } catch (SQLException e) {
+                try {
+                    con.rollback();
+                } catch (SQLException ignored) {
+                }
+                System.err.println("Unable to update driver ride status.");
+                return -1;
+            } finally {
+                try {
+                    con.setAutoCommit(originalAutoCommit);
+                } catch (SQLException ignored) {
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Unable to update driver ride status.");
+            return -1;
+        }
+    }
+
+    public RideSummary getDriverActiveRide(int driverId) {
+        String sql = driverRideSelectSql()
+                + " WHERE r.driver_account_id = ? "
+                + " AND r.ride_status IN ('ACCEPTED', 'DRIVER_ON_WAY', 'STARTED') "
+                + " ORDER BY r.accepted_at DESC, r.id DESC LIMIT 1";
+        return getSingleDriverRide(sql, driverId);
+    }
+
+    public RideSummary getDriverRideById(int rideId, int driverId) {
+        String sql = driverRideSelectSql()
+                + " WHERE r.id = ? AND r.driver_account_id = ? LIMIT 1";
+        try (Connection con = DatabaseConnection.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, rideId);
+            ps.setInt(2, driverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapDriverRideSummary(rs);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Unable to load driver ride details.");
+        }
+        return null;
+    }
+
+    public List<RideSummary> getDriverRideHistory(int driverId) {
+        List<RideSummary> rides = new ArrayList<>();
+        String sql = driverRideSelectSql()
+                + " WHERE r.driver_account_id = ? "
+                + " AND r.ride_status IN ('COMPLETED', 'CANCELLED') "
+                + " ORDER BY r.requested_at DESC, r.id DESC";
+
+        try (Connection con = DatabaseConnection.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, driverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    rides.add(mapDriverRideSummary(rs));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Unable to load driver ride history.");
+        }
+        return rides;
+    }
+
+    private String driverRideSelectSql() {
+        return "SELECT r.id, r.pickup_location, r.drop_location, r.vehicle_type, "
+                + "COALESCE(NULLIF(r.final_fare, 0), r.estimated_fare, 0) AS fare, "
+                + "r.final_fare, r.distance, r.ride_status, r.requested_at, "
+                + "r.accepted_at, r.started_at, r.completed_at, "
+                + "a.full_name AS passenger_name, a.phone AS passenger_phone "
+                + "FROM rides r JOIN account a ON a.id = r.user_account_id";
+    }
+
+    private RideSummary getSingleDriverRide(String sql, int driverId) {
+        try (Connection con = DatabaseConnection.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, driverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapDriverRideSummary(rs);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Unable to load driver ride.");
+        }
+        return null;
+    }
+
+    private RideSummary mapDriverRideSummary(ResultSet rs) throws SQLException {
+        return new RideSummary(
+                rs.getInt("id"),
+                rs.getString("pickup_location"),
+                rs.getString("drop_location"),
+                rs.getString("vehicle_type"),
+                rs.getDouble("fare"),
+                rs.getString("ride_status"),
+                toLocalDateTime(rs.getTimestamp("requested_at")),
+                rs.getString("passenger_name"),
+                rs.getString("passenger_phone"),
+                rs.getDouble("distance"),
+                rs.getDouble("final_fare"),
+                toLocalDateTime(rs.getTimestamp("accepted_at")),
+                toLocalDateTime(rs.getTimestamp("started_at")),
+                toLocalDateTime(rs.getTimestamp("completed_at")));
+    }
+
+    private LocalDateTime toLocalDateTime(Timestamp timestamp) {
+        return timestamp == null ? null : timestamp.toLocalDateTime();
+    }
+
+    private boolean isValidDriverTransition(String from, String to) {
+        return ("ACCEPTED".equalsIgnoreCase(from) && "DRIVER_ON_WAY".equalsIgnoreCase(to))
+                || ("DRIVER_ON_WAY".equalsIgnoreCase(from) && "STARTED".equalsIgnoreCase(to))
+                || ("STARTED".equalsIgnoreCase(from) && "COMPLETED".equalsIgnoreCase(to));
+    }
+
+    private String transitionUpdateSql(String nextStatus) {
+        if ("STARTED".equalsIgnoreCase(nextStatus)) {
+            return "UPDATE rides SET ride_status = 'STARTED', started_at = CURRENT_TIMESTAMP "
+                    + "WHERE id = ? AND driver_account_id = ?";
+        }
+        if ("COMPLETED".equalsIgnoreCase(nextStatus)) {
+            return "UPDATE rides SET ride_status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP "
+                    + "WHERE id = ? AND driver_account_id = ?";
+        }
+        return "UPDATE rides SET ride_status = 'DRIVER_ON_WAY' "
+                + "WHERE id = ? AND driver_account_id = ?";
+    }
+
     // =========================================================
     // MAP RESULTSET → RIDE SUMMARY
     // =========================================================

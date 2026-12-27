@@ -9,6 +9,8 @@ import com.gomon.ui.driver.panels.DashboardPanel;
 
 public class DriverDashboardHomePanel extends JPanel {
 
+    private final DashboardPanel dashboard;
+
     public DriverDashboardHomePanel() {
 
         setOpaque(true);
@@ -29,10 +31,14 @@ public class DriverDashboardHomePanel extends JPanel {
                         25,
                         20));
 
-        DashboardPanel dashboard = new DashboardPanel();
+        dashboard = new DashboardPanel();
 
         add(
                 dashboard,
                 BorderLayout.CENTER);
+    }
+
+    public void refreshDashboard() {
+        dashboard.refreshDashboard();
     }
 }

@@ -266,7 +266,7 @@ public class DashboardPanel extends JPanel {
                                                                 driverId);
 
                                 int requests = dashboardDAO
-                                                .getPendingRideRequests();
+                                                .getPendingRideRequests(driverId);
 
                                 return new DashboardData(
                                                 todayRides,
