@@ -16,10 +16,14 @@ import com.gomon.ui.admin.panels.AdminSystemManagementPanel;
 import com.gomon.ui.admin.panels.ComplaintFraudSecurityPanel;
 import com.gomon.ui.admin.panels.DriverManagementPanel;
 import com.gomon.ui.admin.panels.PaymentEarningsPanel;
+import com.gomon.ui.admin.panels.VehicleManagementPanel;
 import com.gomon.ui.admin.panels.ReportsAnalyticsPanel;
 import com.gomon.ui.admin.panels.RideManagementPanel;
 import com.gomon.ui.admin.panels.RideMonitoringPanel;
 import com.gomon.ui.admin.panels.UserDriverSupportPanel;
+import com.gomon.ui.admin.panels.SchemaTablePanel;
+import com.gomon.ui.admin.panels.UnsupportedFeaturePanel;
+import com.gomon.session.SessionManager;
 
 public class AdminSidebarPanel extends JPanel {
 
@@ -95,80 +99,105 @@ public class AdminSidebarPanel extends JPanel {
                 menu.add(createMenuButton(
                                 "Users",
                                 false,
-                                () -> dashboard.showPanel(
-                                                new UserManagementPanel())));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "manage_users",
+                                                UserManagementPanel::new)));
 
                 menu.add(createMenuButton(
                                 "Drivers",
                                 false,
-                                () -> dashboard.showPanel(
-                                                new DriverManagementPanel())));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "manage_drivers",
+                                                DriverManagementPanel::new)));
 
                 menu.add(createMenuButton(
                                 "Rides",
                                 false,
-                                () -> dashboard.showPanel(
-                                                new RideManagementPanel())));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "manage_rides",
+                                                RideManagementPanel::new)));
 
                 menu.add(createMenuButton(
                                 "Vehicles",
                                 false,
-                                () -> openPlaceholder("Vehicle Management")));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "manage_drivers",
+                                                VehicleManagementPanel::new)));
 
                 addSectionTitle(menu, "OPERATIONS");
 
                 menu.add(createMenuButton(
                                 "Bookings",
                                 false,
-                                () -> openPlaceholder("Bookings")));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "manage_rides",
+                                                RideManagementPanel::new)));
 
                 menu.add(createMenuButton(
                                 "Ride Monitoring",
                                 false,
-                                () -> dashboard.showPanel(
-                                                new RideMonitoringPanel())));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "manage_rides",
+                                                RideMonitoringPanel::new)));
 
                 addSectionTitle(menu, "FINANCE");
 
                 menu.add(createMenuButton(
                                 "Payment & Earnings",
                                 false,
-                                () -> dashboard.showPanel(
-                                                new PaymentEarningsPanel())));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "manage_finance",
+                                                PaymentEarningsPanel::new)));
 
                 menu.add(createMenuButton(
                                 "Wallet & Transactions",
                                 false,
-                                () -> openPlaceholder("Wallet & Transactions")));
+                                () -> openPlaceholder(
+                                                "Wallet & Transactions",
+                                                "No wallets table exists in the current schema.")));
 
                 addSectionTitle(menu, "SUPPORT & CONTROL");
 
                 menu.add(createMenuButton(
                                 "User & Driver Support",
                                 false,
-                                () -> dashboard.showPanel(
-                                                new UserDriverSupportPanel())));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "manage_support",
+                                                () -> new UnsupportedFeaturePanel(
+                                                                "User & Driver Support",
+                                                                "The current schema does not contain a support_tickets table."))));
 
                 menu.add(createMenuButton(
                                 "Complaint + Fraud + Security",
                                 false,
-                                () -> dashboard.showPanel(
-                                                new ComplaintFraudSecurityPanel())));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "manage_security",
+                                                () -> new UnsupportedFeaturePanel(
+                                                                "Complaint, Fraud & Security",
+                                                                "The current schema does not contain complaint or security incident tables."))));
 
                 addSectionTitle(menu, "REPORTS");
 
                 menu.add(createMenuButton(
                                 "Reports & Analytics",
                                 false,
-                                () -> dashboard.showPanel(
-                                                new ReportsAnalyticsPanel())));
+                                () -> dashboard.showAuthorizedPanel(
+                                                "view_reports",
+                                                ReportsAnalyticsPanel::new)));
 
                 addSectionTitle(menu, "SYSTEM");
 
                 menu.add(createMenuButton(
                                 "Admin & System", false,
-                                () -> dashboard.showPanel(
-                                                new AdminSystemManagementPanel())));
+                                () -> {
+                                        if (dashboard.isSuperAdmin()) {
+                                                dashboard.showPanel(new AdminSystemManagementPanel());
+                                        } else {
+                                                openPlaceholder(
+                                                                "Admin & System",
+                                                                "Only SUPER_ADMIN may control administrator accounts.");
+                                        }
+                                }));
 
                 return menu;
         }
@@ -257,6 +286,11 @@ public class AdminSidebarPanel extends JPanel {
                 logout.setCursor(
                                 new Cursor(Cursor.HAND_CURSOR));
 
+                logout.addActionListener(e -> {
+                        SessionManager.logout();
+                        dashboard.dispose();
+                });
+
                 panel.add(logout);
 
                 return panel;
@@ -267,6 +301,10 @@ public class AdminSidebarPanel extends JPanel {
         // =====================================================
 
         private void openPlaceholder(String title) {
+                openPlaceholder(title, "This module is not available in the current schema.");
+        }
+
+        private void openPlaceholder(String title, String description) {
 
                 JPanel panel = new JPanel(new BorderLayout());
 
@@ -274,7 +312,9 @@ public class AdminSidebarPanel extends JPanel {
                                 new Color(245, 247, 251));
 
                 JLabel label = new JLabel(
-                                title,
+                                "<html><div style='text-align:center'>"
+                                                + title + "<br><small>"
+                                                + description + "</small></div></html>",
                                 JLabel.CENTER);
 
                 label.setFont(

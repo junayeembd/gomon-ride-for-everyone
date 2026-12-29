@@ -1,6 +1,7 @@
 package com.gomon.ui.admin.panels;
 
 import com.gomon.database.DatabaseConnection;
+import com.gomon.dao.RideDAO;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -923,11 +924,18 @@ public class RideManagementPanel extends JPanel {
         String newStatus = String.valueOf(
                 combo.getSelectedItem());
 
-        String sql = """
-                UPDATE rides
-                SET ride_status=?
-                WHERE id=?
-                """;
+        String databaseStatus = toDatabaseStatus(newStatus);
+        String timestampColumn = switch (databaseStatus) {
+            case "ACCEPTED" -> "accepted_at";
+            case "STARTED" -> "started_at";
+            case "COMPLETED" -> "completed_at";
+            case "CANCELLED" -> "cancelled_at";
+            default -> null;
+        };
+        String sql = timestampColumn == null
+                ? "UPDATE rides SET ride_status=? WHERE id=?"
+                : "UPDATE rides SET ride_status=?, " + timestampColumn
+                        + "=CURRENT_TIMESTAMP WHERE id=?";
 
         try (
                 Connection con = getConnection();
@@ -936,13 +944,15 @@ public class RideManagementPanel extends JPanel {
 
             ps.setString(
                     1,
-                    toDatabaseStatus(newStatus));
+                    databaseStatus);
 
             ps.setInt(
                     2,
                     rideId);
 
             if (ps.executeUpdate() > 0) {
+
+                notifyRideStatusAsync(rideId, databaseStatus);
 
                 loadRides();
             }
@@ -999,6 +1009,8 @@ public class RideManagementPanel extends JPanel {
 
             if (ps.executeUpdate() > 0) {
 
+                notifyRideStatusAsync(rideId, "CANCELLED");
+
                 loadRides();
             }
 
@@ -1018,6 +1030,15 @@ public class RideManagementPanel extends JPanel {
     // =========================================================
     // INFO
     // =========================================================
+
+    private void notifyRideStatusAsync(int rideId, String status) {
+        new SwingWorker<Boolean, Void>() {
+            @Override
+            protected Boolean doInBackground() {
+                return new RideDAO().notifyRideStatusChange(rideId, status);
+            }
+        }.execute();
+    }
 
     private void addInfo(
             JPanel panel,

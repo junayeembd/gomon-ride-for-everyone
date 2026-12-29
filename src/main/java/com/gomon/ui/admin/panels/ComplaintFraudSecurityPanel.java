@@ -75,10 +75,10 @@ public class ComplaintFraudSecurityPanel extends JPanel {
         setBackground(BG);
 
         add(
-                createMainContent(),
+                new UnsupportedFeaturePanel(
+                        "Complaint, Fraud & Security",
+                        "The current schema does not contain complaint or security incident tables."),
                 BorderLayout.CENTER);
-
-        loadIncidents();
     }
 
     // =========================================================

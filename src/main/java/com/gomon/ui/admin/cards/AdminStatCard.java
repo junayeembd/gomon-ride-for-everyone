@@ -16,6 +16,9 @@ public class AdminStatCard extends JPanel {
     private static final Color TITLE_COLOR = new Color(105, 105, 125);
     private static final Color VALUE_COLOR = new Color(30, 30, 45);
 
+    private final JLabel valueLabel;
+    private final JLabel subtitleLabel;
+
     public AdminStatCard(
             String title,
             String value,
@@ -39,14 +42,14 @@ public class AdminStatCard extends JPanel {
 
         titleLabel.setForeground(TITLE_COLOR);
 
-        JLabel valueLabel = new JLabel(value);
+        valueLabel = new JLabel(value);
 
         valueLabel.setFont(
                 new Font("Segoe UI", Font.BOLD, 27));
 
         valueLabel.setForeground(VALUE_COLOR);
 
-        JLabel subtitleLabel = new JLabel(subtitle);
+        subtitleLabel = new JLabel(subtitle);
 
         subtitleLabel.setFont(
                 new Font("Segoe UI", Font.PLAIN, 11));
@@ -84,5 +87,13 @@ public class AdminStatCard extends JPanel {
         add(top, BorderLayout.NORTH);
         add(center, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
+    }
+
+    public void setValue(String value) {
+        valueLabel.setText(value == null ? "—" : value);
+    }
+
+    public void setSubtitle(String subtitle) {
+        subtitleLabel.setText(subtitle == null ? "" : subtitle);
     }
 }

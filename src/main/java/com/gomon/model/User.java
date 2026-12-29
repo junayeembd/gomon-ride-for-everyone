@@ -16,6 +16,9 @@ public class User {
     private String role;
     private String status;
 
+    /** Permission JSON loaded from admin_info for ADMIN sessions. */
+    private String permissionJson;
+
     private LocalDateTime createdAt;
 
     // Default Constructor
@@ -114,6 +117,14 @@ public class User {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getPermissionJson() {
+        return permissionJson;
+    }
+
+    public void setPermissionJson(String permissionJson) {
+        this.permissionJson = permissionJson;
     }
 
     public LocalDateTime getCreatedAt() {

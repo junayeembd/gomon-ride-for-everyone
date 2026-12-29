@@ -7,6 +7,14 @@ import java.awt.Dimension;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.JOptionPane;
+
+import java.util.function.Supplier;
+
+import com.gomon.model.User;
+import com.gomon.service.AdminAuthorizationService;
+import com.gomon.session.SessionManager;
+import com.gomon.ui.admin.panels.UnsupportedFeaturePanel;
 
 public class AdminDashboard extends JFrame {
 
@@ -62,6 +70,13 @@ public class AdminDashboard extends JFrame {
 
     public void showDashboard() {
 
+        if (!AdminAuthorizationService.isAdminOrSuperAdmin(SessionManager.getCurrentUser())) {
+            showPanel(new UnsupportedFeaturePanel(
+                    "Administrator Access Required",
+                    "Sign in with an ADMIN or SUPER_ADMIN account to use this dashboard."));
+            return;
+        }
+
         contentPanel.removeAll();
 
         AdminDashboardHomePanel dashboard = new AdminDashboardHomePanel(this);
@@ -80,6 +95,23 @@ public class AdminDashboard extends JFrame {
 
         contentPanel.revalidate();
         contentPanel.repaint();
+    }
+
+    public void showAuthorizedPanel(String permission, Supplier<JPanel> panelSupplier) {
+        User user = SessionManager.getCurrentUser();
+        if (!AdminAuthorizationService.hasPermission(user, permission)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Your account does not have permission for this module.",
+                    "Access Denied",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        showPanel(panelSupplier.get());
+    }
+
+    public boolean isSuperAdmin() {
+        return AdminAuthorizationService.isSuperAdmin(SessionManager.getCurrentUser());
     }
 
     public JPanel getContentPanel() {

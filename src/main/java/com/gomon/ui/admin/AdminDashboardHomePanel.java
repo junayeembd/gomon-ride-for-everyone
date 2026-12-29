@@ -13,7 +13,9 @@ import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.SwingWorker;
 
+import com.gomon.dao.AdminDashboardDAO;
 import com.gomon.ui.admin.cards.AdminQuickActionCard;
 import com.gomon.ui.admin.cards.AdminStatCard;
 
@@ -23,6 +25,11 @@ public class AdminDashboardHomePanel extends JPanel {
         private static final Color TEXT = new Color(30, 30, 45);
         private static final Color MUTED = new Color(110, 110, 125);
         private final AdminDashboard dashboard;
+        private final AdminDashboardDAO dashboardDAO = new AdminDashboardDAO();
+        private AdminStatCard usersCard;
+        private AdminStatCard driversCard;
+        private AdminStatCard ridesCard;
+        private AdminStatCard earningsCard;
 
         public AdminDashboardHomePanel(
                         AdminDashboard dashboard) {
@@ -84,6 +91,8 @@ public class AdminDashboardHomePanel extends JPanel {
                 content.add(Box.createVerticalStrut(12));
 
                 content.add(createActivityPanel());
+
+                loadStatistics();
 
                 JScrollPane scrollPane = new JScrollPane(content);
 
@@ -176,25 +185,29 @@ public class AdminDashboardHomePanel extends JPanel {
                  * from the database.
                  */
 
-                cards.add(new AdminStatCard(
+                usersCard = new AdminStatCard(
                                 "Total Users",
-                                "2,450",
-                                "+12% this month"));
+                                "Loading...",
+                                "Database-backed");
+                cards.add(usersCard);
 
-                cards.add(new AdminStatCard(
+                driversCard = new AdminStatCard(
                                 "Total Drivers",
-                                "684",
-                                "+8% this month"));
+                                "Loading...",
+                                "Database-backed");
+                cards.add(driversCard);
 
-                cards.add(new AdminStatCard(
+                ridesCard = new AdminStatCard(
                                 "Active Rides",
-                                "128",
-                                "Currently ongoing"));
+                                "Loading...",
+                                "Current active statuses");
+                cards.add(ridesCard);
 
-                cards.add(new AdminStatCard(
-                                "Today's Earnings",
-                                "৳84,650",
-                                "+14% from yesterday"));
+                earningsCard = new AdminStatCard(
+                                "Completed Earnings",
+                                "Loading...",
+                                "Completed ride fares");
+                cards.add(earningsCard);
 
                 wrapper.add(cards);
 
@@ -320,29 +333,11 @@ public class AdminDashboardHomePanel extends JPanel {
                                                 activities,
                                                 BoxLayout.Y_AXIS));
 
-                addActivity(
-                                activities,
-                                "New driver registration",
-                                "Driver verification request received",
-                                "2 min ago");
-
-                addActivity(
-                                activities,
-                                "Ride completed",
-                                "Ride #GMN-10245 completed successfully",
-                                "8 min ago");
-
-                addActivity(
-                                activities,
-                                "Payment received",
-                                "Digital payment received",
-                                "15 min ago");
-
-                addActivity(
-                                activities,
-                                "Support request",
-                                "New customer support ticket opened",
-                                "24 min ago");
+                JLabel activityNotice = new JLabel(
+                                "Live records are available in the management modules.");
+                activityNotice.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+                activityNotice.setForeground(MUTED);
+                activities.add(activityNotice);
 
                 panel.add(activities,
                                 BorderLayout.CENTER);
@@ -419,6 +414,32 @@ public class AdminDashboardHomePanel extends JPanel {
                                 BorderLayout.EAST);
 
                 parent.add(item);
+        }
+
+        private void loadStatistics() {
+                new SwingWorker<AdminDashboardDAO.DashboardStats, Void>() {
+                        @Override
+                        protected AdminDashboardDAO.DashboardStats doInBackground() {
+                                return dashboardDAO.getStatistics();
+                        }
+
+                        @Override
+                        protected void done() {
+                                try {
+                                        AdminDashboardDAO.DashboardStats stats = get();
+                                        usersCard.setValue(String.valueOf(stats.users()));
+                                        driversCard.setValue(String.valueOf(stats.drivers()));
+                                        ridesCard.setValue(String.valueOf(stats.activeRides()));
+                                        earningsCard.setValue(String.format("৳%.0f", stats.earnings()));
+                                        earningsCard.setSubtitle("Completed ride fares");
+                                } catch (Exception e) {
+                                        usersCard.setValue("Unavailable");
+                                        driversCard.setValue("Unavailable");
+                                        ridesCard.setValue("Unavailable");
+                                        earningsCard.setValue("Unavailable");
+                                }
+                        }
+                }.execute();
         }
 
         // =====================================================

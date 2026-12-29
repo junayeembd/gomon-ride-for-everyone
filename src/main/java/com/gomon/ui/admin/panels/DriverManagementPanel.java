@@ -579,17 +579,17 @@ public class DriverManagementPanel extends JPanel {
                 """
                         SELECT
                             d.id,
-                            a.name,
+                            a.full_name,
                             a.username,
                             a.phone,
                             d.vehicle_type,
                             d.vehicle_number,
                             d.work_time,
-                            d.online_status
+                            a.status AS account_status
                         FROM driver_info d
-                        INNER JOIN accounts a
+                        INNER JOIN account a
                             ON d.account_id = a.id
-                        WHERE a.role='driver'
+                        WHERE a.role='DRIVER'
                         """);
 
         if (!search.isEmpty()) {
@@ -597,7 +597,7 @@ public class DriverManagementPanel extends JPanel {
             sql.append(
                     """
                             AND (
-                                a.name LIKE ?
+                                a.full_name LIKE ?
                                 OR a.username LIKE ?
                                 OR a.phone LIKE ?
                                 OR d.vehicle_number LIKE ?
@@ -661,7 +661,7 @@ public class DriverManagementPanel extends JPanel {
 
                 int id = rs.getInt("id");
 
-                String name = safe(rs.getString("name"));
+                String name = safe(rs.getString("full_name"));
 
                 String username = safe(rs.getString("username"));
 
@@ -681,7 +681,7 @@ public class DriverManagementPanel extends JPanel {
 
                 String onlineStatus = safe(
                         rs.getString(
-                                "online_status"));
+                                "account_status"));
 
                 tableModel.addRow(
                         new Object[] {
@@ -740,7 +740,7 @@ public class DriverManagementPanel extends JPanel {
         String sql = """
                 SELECT
                     d.id,
-                    a.name,
+                    a.full_name,
                     a.username,
                     a.email,
                     a.phone,
@@ -750,9 +750,9 @@ public class DriverManagementPanel extends JPanel {
                     d.vehicle_type,
                     d.vehicle_number,
                     d.work_time,
-                    d.online_status
+                    a.status AS account_status
                 FROM driver_info d
-                INNER JOIN accounts a
+                INNER JOIN account a
                     ON d.account_id=a.id
                 WHERE d.id=?
                 """;
@@ -801,7 +801,7 @@ public class DriverManagementPanel extends JPanel {
             addInfo(
                     info,
                     "Name",
-                    rs.getString("name"));
+                    rs.getString("full_name"));
 
             addInfo(
                     info,
@@ -854,9 +854,9 @@ public class DriverManagementPanel extends JPanel {
 
             addInfo(
                     info,
-                    "Online Status",
+                    "Account Status",
                     rs.getString(
-                            "online_status"));
+                            "account_status"));
 
             JOptionPane.showMessageDialog(
                     this,
@@ -910,14 +910,14 @@ public class DriverManagementPanel extends JPanel {
             int driverId,
             String currentStatus) {
 
-        String newStatus = "online".equalsIgnoreCase(
+        String newStatus = "ACTIVE".equalsIgnoreCase(
                 currentStatus)
-                        ? "offline"
-                        : "online";
+                        ? "BLOCKED"
+                        : "ACTIVE";
 
         int confirm = JOptionPane.showConfirmDialog(
                 this,
-                "Change driver status to "
+                "Change driver account status to "
                         + newStatus
                         + "?",
                 "Confirm",
@@ -929,9 +929,10 @@ public class DriverManagementPanel extends JPanel {
         }
 
         String sql = """
-                UPDATE driver_info
-                SET online_status=?
-                WHERE id=?
+                UPDATE account a
+                INNER JOIN driver_info d ON d.account_id=a.id
+                SET a.status=?
+                WHERE d.id=? AND a.role='DRIVER'
                 """;
 
         try (
@@ -967,16 +968,16 @@ public class DriverManagementPanel extends JPanel {
     }
 
     // =====================================================
-    // DELETE DRIVER
+    // BLOCK DRIVER ACCOUNT (records are retained)
     // =====================================================
 
     private void deleteDriver(int driverId) {
 
         int confirm = JOptionPane.showConfirmDialog(
                 this,
-                "Delete this driver?\n"
-                        + "This action cannot be undone.",
-                "Delete Driver",
+                "Block this driver account?\n"
+                        + "The account will be retained with BLOCKED status.",
+                "Block Driver",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
 
@@ -1034,8 +1035,10 @@ public class DriverManagementPanel extends JPanel {
                 try (
                         PreparedStatement ps = con.prepareStatement(
                                 """
-                                        DELETE FROM driver_info
-                                        WHERE id=?
+                                        UPDATE account a
+                                        INNER JOIN driver_info d ON d.account_id=a.id
+                                        SET a.status='BLOCKED'
+                                        WHERE d.id=?
                                         """)) {
 
                     ps.setInt(
@@ -1045,26 +1048,12 @@ public class DriverManagementPanel extends JPanel {
                     ps.executeUpdate();
                 }
 
-                try (
-                        PreparedStatement ps = con.prepareStatement(
-                                """
-                                        DELETE FROM accounts
-                                        WHERE id=?
-                                        """)) {
-
-                    ps.setInt(
-                            1,
-                            accountId);
-
-                    ps.executeUpdate();
-                }
-
                 con.commit();
 
                 JOptionPane.showMessageDialog(
                         this,
-                        "Driver deleted successfully.",
-                        "Success",
+                        "Driver account blocked; the record was retained.",
+                        "Account Blocked",
                         JOptionPane.INFORMATION_MESSAGE);
 
                 loadDrivers();
@@ -1082,7 +1071,7 @@ public class DriverManagementPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Failed to delete driver.\n\n"
+                    "Failed to block driver.\n\n"
                             + e.getMessage(),
                     "Database Error",
                     JOptionPane.ERROR_MESSAGE);
@@ -1229,7 +1218,7 @@ public class DriverManagementPanel extends JPanel {
                 GREEN);
 
         private final JButton delete = createSmallButton(
-                "Delete",
+                "Block",
                 RED);
 
         ActionRenderer() {
@@ -1288,7 +1277,7 @@ public class DriverManagementPanel extends JPanel {
                 GREEN);
 
         private final JButton delete = createSmallButton(
-                "Delete",
+                "Block",
                 RED);
 
         ActionEditor(JCheckBox checkBox) {

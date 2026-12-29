@@ -6,6 +6,7 @@ import com.gomon.model.User;
 import com.gomon.session.SessionManager;
 import com.gomon.ui.components.RoundedButton;
 import com.gomon.ui.components.ShadowCard;
+import com.gomon.ui.communication.ChatPanel;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -39,6 +40,8 @@ public class MyRidesPanel extends JPanel {
         private RoundedButton refreshButton;
 
         private RideSummary activeRide;
+
+        private ChatPanel chatPanel;
 
         // =========================================================
         // CONSTRUCTOR
@@ -266,7 +269,14 @@ public class MyRidesPanel extends JPanel {
                         contentPanel.add(
                                         createActiveRideCard(active));
 
+                        chatPanel = new ChatPanel();
+                        chatPanel.setRide(active);
+                        contentPanel.add(Box.createVerticalStrut(16));
+                        contentPanel.add(chatPanel);
+
                 } else {
+
+                        chatPanel = null;
 
                         contentPanel.add(
                                         createEmptyActiveRidePanel());

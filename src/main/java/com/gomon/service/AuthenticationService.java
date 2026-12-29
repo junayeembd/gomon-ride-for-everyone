@@ -935,6 +935,11 @@ public class AuthenticationService {
 
         user.setRole(role);
 
+        if ("ADMIN".equals(role)) {
+            user.setPermissionJson(
+                    accountDAO.getAdminPermission(user.getId()));
+        }
+
         return user;
     }
 

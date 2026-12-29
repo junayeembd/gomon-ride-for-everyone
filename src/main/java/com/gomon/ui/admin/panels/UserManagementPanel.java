@@ -362,7 +362,7 @@ public class UserManagementPanel extends JPanel {
                 new String[] {
                         "All",
                         "active",
-                        "suspended"
+                        "blocked"
                 });
 
         statusFilter.setPreferredSize(
@@ -580,10 +580,10 @@ public class UserManagementPanel extends JPanel {
 
         StringBuilder sql = new StringBuilder(
                 """
-                        SELECT id, name, username,
+                        SELECT id, full_name, username,
                                email, phone, status
-                        FROM accounts
-                        WHERE role='user'
+                        FROM account
+                        WHERE role='USER'
                         """);
 
         if (!search.isEmpty()) {
@@ -591,7 +591,7 @@ public class UserManagementPanel extends JPanel {
             sql.append(
                     """
                             AND (
-                                name LIKE ?
+                                full_name LIKE ?
                                 OR username LIKE ?
                                 OR email LIKE ?
                                 OR phone LIKE ?
@@ -642,7 +642,7 @@ public class UserManagementPanel extends JPanel {
 
                 ps.setString(
                         index,
-                        status);
+                        "blocked".equalsIgnoreCase(status) ? "BLOCKED" : "ACTIVE");
             }
 
             ResultSet rs = ps.executeQuery();
@@ -651,7 +651,7 @@ public class UserManagementPanel extends JPanel {
 
                 int id = rs.getInt("id");
 
-                String name = safe(rs.getString("name"));
+                String name = safe(rs.getString("full_name"));
 
                 String username = safe(rs.getString("username"));
 
@@ -679,7 +679,7 @@ public class UserManagementPanel extends JPanel {
 
                     active++;
 
-                } else if ("suspended".equalsIgnoreCase(
+                } else if ("BLOCKED".equalsIgnoreCase(
                         accountStatus)) {
 
                     suspended++;
@@ -715,10 +715,10 @@ public class UserManagementPanel extends JPanel {
     private void viewUser(int userId) {
 
         String sql = """
-                SELECT id,name,username,email,
+                SELECT id,full_name,username,email,
                        phone,address,status
-                FROM accounts
-                WHERE id=? AND role='user'
+                FROM account
+                WHERE id=? AND role='USER'
                 """;
 
         try (
@@ -767,7 +767,7 @@ public class UserManagementPanel extends JPanel {
             addInfo(
                     panel,
                     "Name",
-                    rs.getString("name"));
+                    rs.getString("full_name"));
 
             addInfo(
                     panel,
@@ -847,12 +847,12 @@ public class UserManagementPanel extends JPanel {
             int userId,
             String currentStatus) {
 
-        String newStatus = "suspended".equalsIgnoreCase(
+        String newStatus = "blocked".equalsIgnoreCase(
                 currentStatus)
                         ? "active"
-                        : "suspended";
+                        : "blocked";
 
-        String message = newStatus.equals("suspended")
+        String message = newStatus.equals("blocked")
                 ? "Suspend this user?"
                 : "Activate this user?";
 
@@ -867,8 +867,8 @@ public class UserManagementPanel extends JPanel {
             return;
         }
 
-        String sql = "UPDATE accounts SET status=? "
-                + "WHERE id=? AND role='user'";
+        String sql = "UPDATE account SET status=? "
+                + "WHERE id=? AND role='USER'";
 
         try (
                 Connection con = DatabaseConnection
@@ -878,7 +878,7 @@ public class UserManagementPanel extends JPanel {
 
             ps.setString(
                     1,
-                    newStatus);
+                    "blocked".equalsIgnoreCase(newStatus) ? "BLOCKED" : "ACTIVE");
 
             ps.setInt(
                     2,
@@ -911,16 +911,16 @@ public class UserManagementPanel extends JPanel {
     }
 
     // =========================================================
-    // DELETE
+    // BLOCK ACCOUNT (records are retained)
     // =========================================================
 
     private void deleteUser(int userId) {
 
         int confirm = JOptionPane.showConfirmDialog(
                 this,
-                "Are you sure you want to delete this user?\n"
-                        + "This action cannot be undone.",
-                "Delete User",
+                "Block this user account?\n"
+                        + "The account will be retained with BLOCKED status.",
+                "Block User",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
 
@@ -929,8 +929,8 @@ public class UserManagementPanel extends JPanel {
             return;
         }
 
-        String sql = "DELETE FROM accounts "
-                + "WHERE id=? AND role='user'";
+        String sql = "UPDATE account SET status='BLOCKED' "
+                + "WHERE id=? AND role='USER'";
 
         try (
                 Connection con = DatabaseConnection
@@ -948,8 +948,8 @@ public class UserManagementPanel extends JPanel {
 
                 JOptionPane.showMessageDialog(
                         this,
-                        "User deleted successfully.",
-                        "Deleted",
+                        "User blocked successfully; the record was retained.",
+                        "Account Blocked",
                         JOptionPane.INFORMATION_MESSAGE);
 
                 loadUsers();
@@ -961,7 +961,7 @@ public class UserManagementPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Could not delete user.\n\n"
+                    "Could not block user.\n\n"
                             + e.getMessage(),
                     "Database Error",
                     JOptionPane.ERROR_MESSAGE);
@@ -1080,7 +1080,7 @@ public class UserManagementPanel extends JPanel {
                 GREEN);
 
         private final JButton delete = createSmallButton(
-                "Delete",
+                "Block",
                 RED);
 
         public ActionRenderer() {
@@ -1139,7 +1139,7 @@ public class UserManagementPanel extends JPanel {
                 GREEN);
 
         private final JButton delete = createSmallButton(
-                "Delete",
+                "Block",
                 RED);
 
         public ActionEditor(

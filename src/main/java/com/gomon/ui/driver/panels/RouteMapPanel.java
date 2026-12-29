@@ -1,17 +1,33 @@
 package com.gomon.ui.driver.panels;
 
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
 import org.openstreetmap.gui.jmapviewer.Coordinate;
 import org.openstreetmap.gui.jmapviewer.JMapViewer;
+import org.openstreetmap.gui.jmapviewer.MapMarkerDot;
+import org.openstreetmap.gui.jmapviewer.MapPolygonImpl;
+import org.openstreetmap.gui.jmapviewer.OsmTileLoader;
 
+import com.gomon.service.map.GeoPoint;
+import com.gomon.service.map.DiskTileCache;
+import com.gomon.service.map.RouteResult;
 import com.gomon.ui.components.ShadowCard;
 
 public class RouteMapPanel extends ShadowCard {
 
         private JMapViewer map;
+
+        private JLabel pickupValue;
+
+        private JLabel dropValue;
+
+        private JLabel distanceValue;
+
+        private JLabel etaValue;
 
         // =========================================================
         // DEFAULT DHAKA LOCATION
@@ -84,7 +100,7 @@ public class RouteMapPanel extends ShadowCard {
                                                 35));
 
                 JLabel status = new JLabel(
-                                "● Online");
+                                "Map ready");
 
                 status.setFont(
                                 new Font(
@@ -110,7 +126,7 @@ public class RouteMapPanel extends ShadowCard {
                 // REAL STREET MAP
                 // =========================================================
 
-                map = new JMapViewer();
+                map = new JMapViewer(new DiskTileCache());
 
                 map.setBorder(
                                 BorderFactory.createLineBorder(
@@ -132,6 +148,10 @@ public class RouteMapPanel extends ShadowCard {
 
                 // Do not wrap the world horizontally
                 map.setScrollWrapEnabled(false);
+
+                OsmTileLoader tileLoader = new OsmTileLoader(map);
+                tileLoader.headers.put("User-Agent", mapUserAgent());
+                map.setTileLoader(tileLoader);
 
                 // =========================================================
                 // DHAKA DEFAULT POSITION
@@ -165,38 +185,40 @@ public class RouteMapPanel extends ShadowCard {
 
                 // Pickup
                 bottom.add(
-                                createCard(
+                        createCard(
                                                 "📍",
                                                 "Pickup",
-                                                "Mirpur DOHS"));
+                                                "Unavailable"));
 
                 // Drop
                 bottom.add(
                                 createCard(
                                                 "🏁",
                                                 "Drop",
-                                                "Banani"));
+                                                "Unavailable"));
 
                 // Payment
                 bottom.add(
                                 createCard(
                                                 "💵",
                                                 "Payment",
-                                                "Cash"));
+                                                "Not set"));
 
                 // Distance
                 bottom.add(
                                 createCard(
                                                 "📏",
                                                 "Distance",
-                                                "8.5 km"));
+                                                "—"));
 
                 // ETA
                 bottom.add(
                                 createCard(
                                                 "⏱",
-                                                "ETA",
-                                                "18 min"));
+                                "ETA",
+                                "—"));
+
+                bottom.add(new JLabel("© OpenStreetMap contributors"));
 
                 // =========================================================
                 // ADD COMPONENTS
@@ -305,6 +327,16 @@ public class RouteMapPanel extends ShadowCard {
                                                 35,
                                                 35));
 
+                if ("Pickup".equals(title)) {
+                        pickupValue = valueLabel;
+                } else if ("Drop".equals(title)) {
+                        dropValue = valueLabel;
+                } else if ("Distance".equals(title)) {
+                        distanceValue = valueLabel;
+                } else if ("ETA".equals(title)) {
+                        etaValue = valueLabel;
+                }
+
                 // =====================================================
                 // ADD
                 // =====================================================
@@ -370,5 +402,55 @@ public class RouteMapPanel extends ShadowCard {
                                 DEFAULT_LATITUDE,
                                 DEFAULT_LONGITUDE,
                                 12);
+        }
+
+        /** Renders the assigned ride's provider-confirmed route and markers. */
+        public void displayTrip(GeoPoint pickup, GeoPoint destination, RouteResult route) {
+                map.removeAllMapMarkers();
+                map.removeAllMapPolygons();
+
+                MapMarkerDot pickupMarker = new MapMarkerDot("Pickup",
+                        new Coordinate(pickup.latitude(), pickup.longitude()));
+                pickupMarker.setColor(new Color(22, 163, 74));
+                MapMarkerDot destinationMarker = new MapMarkerDot("Destination",
+                        new Coordinate(destination.latitude(), destination.longitude()));
+                destinationMarker.setColor(new Color(220, 38, 38));
+                map.addMapMarker(pickupMarker);
+                map.addMapMarker(destinationMarker);
+
+                List<Coordinate> points = new ArrayList<>();
+                for (GeoPoint point : route.geometry()) {
+                        points.add(new Coordinate(point.latitude(), point.longitude()));
+                }
+                MapPolygonImpl routeLine = new MapPolygonImpl(points);
+                routeLine.setColor(new Color(37, 99, 235));
+                routeLine.setStroke(new BasicStroke(4f));
+                map.addMapPolygon(routeLine);
+                map.setDisplayPosition(new Coordinate(
+                        (pickup.latitude() + destination.latitude()) / 2.0,
+                        (pickup.longitude() + destination.longitude()) / 2.0), 13);
+                setRouteInfo("Verified pickup", "Verified destination",
+                                route.distanceKm(), route.durationMinutes());
+        }
+
+        public void setRouteInfo(String pickup, String drop, double distanceKm,
+                        double durationMinutes) {
+                if (pickupValue != null) {
+                        pickupValue.setText(pickup);
+                }
+                if (dropValue != null) {
+                        dropValue.setText(drop);
+                }
+                if (distanceValue != null) {
+                        distanceValue.setText(String.format("%.2f km", distanceKm));
+                }
+                if (etaValue != null) {
+                        etaValue.setText(String.format("%.0f min", durationMinutes));
+                }
+        }
+
+        private String mapUserAgent() {
+                return System.getProperty("gomon.map.userAgent",
+                        "GOMON-Ride-for-Everyone/1.0 (map integration)");
         }
 }

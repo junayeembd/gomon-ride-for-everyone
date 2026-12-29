@@ -29,6 +29,10 @@ import javax.swing.event.DocumentListener;
 import com.gomon.model.User;
 import com.gomon.session.SessionManager;
 import com.gomon.service.RideService;
+import com.gomon.service.map.GeoPoint;
+import com.gomon.service.map.MapService;
+import com.gomon.service.map.MapServiceException;
+import com.gomon.service.map.RouteResult;
 import com.gomon.ui.components.RoundedButton;
 import com.gomon.ui.components.ShadowCard;
 import com.gomon.ui.components.Dashboard.DashboardTextField;
@@ -57,11 +61,15 @@ public class BookRidePanel extends ShadowCard {
 
         private RoundedButton bookButton;
 
+        private RoundedButton routeButton;
+
         // =========================================================
         // DATABASE
         // =========================================================
 
         private final RideService rideService;
+
+        private final MapService mapService;
 
         // =========================================================
         // ESTIMATION
@@ -71,6 +79,16 @@ public class BookRidePanel extends ShadowCard {
 
         private double estimatedDistance = 0.0;
 
+        private GeoPoint selectedPickup;
+
+        private GeoPoint selectedDestination;
+
+        private RouteResult currentRoute;
+
+        private boolean updatingFromMap;
+
+        private boolean routeInProgress;
+
         // =========================================================
         // CONSTRUCTOR
         // =========================================================
@@ -78,6 +96,8 @@ public class BookRidePanel extends ShadowCard {
         public BookRidePanel() {
 
                 rideService = new RideService();
+
+                mapService = new MapService();
 
                 initializePanel();
 
@@ -273,6 +293,9 @@ public class BookRidePanel extends ShadowCard {
                 bookButton = new RoundedButton(
                                 "Book Ride");
 
+                routeButton = new RoundedButton(
+                                "Search & Calculate Route");
+
                 // =====================================================
                 // COMPONENT SIZE
                 // =====================================================
@@ -401,6 +424,12 @@ public class BookRidePanel extends ShadowCard {
                 // =====================================================
                 // FARE + TIME
                 // =====================================================
+
+                gbc.gridy++;
+
+                panel.add(
+                                routeButton,
+                                gbc);
 
                 gbc.gridy++;
 
@@ -600,6 +629,9 @@ public class BookRidePanel extends ShadowCard {
                 bookButton.addActionListener(
                                 e -> bookRide());
 
+                routeButton.addActionListener(
+                                e -> calculateRoute());
+
                 // -----------------------------------------------------
                 // Vehicle change
                 // -----------------------------------------------------
@@ -619,21 +651,21 @@ public class BookRidePanel extends ShadowCard {
                                                         public void insertUpdate(
                                                                         DocumentEvent e) {
 
-                                                                updateEstimate();
+                                                                pickupTextChanged();
                                                         }
 
                                                         @Override
                                                         public void removeUpdate(
                                                                         DocumentEvent e) {
 
-                                                                updateEstimate();
+                                                                pickupTextChanged();
                                                         }
 
                                                         @Override
                                                         public void changedUpdate(
                                                                         DocumentEvent e) {
 
-                                                                updateEstimate();
+                                                                pickupTextChanged();
                                                         }
                                                 });
 
@@ -649,21 +681,21 @@ public class BookRidePanel extends ShadowCard {
                                                         public void insertUpdate(
                                                                         DocumentEvent e) {
 
-                                                                updateEstimate();
+                                                                destinationTextChanged();
                                                         }
 
                                                         @Override
                                                         public void removeUpdate(
                                                                         DocumentEvent e) {
 
-                                                                updateEstimate();
+                                                                destinationTextChanged();
                                                         }
 
                                                         @Override
                                                         public void changedUpdate(
                                                                         DocumentEvent e) {
 
-                                                                updateEstimate();
+                                                                destinationTextChanged();
                                                         }
                                                 });
 
@@ -676,6 +708,143 @@ public class BookRidePanel extends ShadowCard {
 
                 scheduleRadio.addActionListener(
                                 e -> updateBookingButton());
+        }
+
+        @Override
+        public void addNotify() {
+                super.addNotify();
+                SwingUtilities.invokeLater(this::connectMapSelection);
+        }
+
+        private void connectMapSelection() {
+                Component parent = getParent();
+                while (parent != null) {
+                        if (parent instanceof com.gomon.ui.user.DashboardHomePanel dashboard) {
+                                dashboard.getMapPanel().setSelectionListener(this::handleMapClick);
+                                return;
+                        }
+                        parent = parent.getParent();
+                }
+        }
+
+        private void handleMapClick(org.openstreetmap.gui.jmapviewer.Coordinate coordinate) {
+                if (routeInProgress) {
+                        return;
+                }
+                if (selectedPickup == null || selectedDestination != null) {
+                        updatingFromMap = true;
+                        pickupField.setText(formatCoordinate(coordinate));
+                        destinationField.setText("");
+                        updatingFromMap = false;
+                        selectedPickup = new GeoPoint(coordinate.getLat(), coordinate.getLon());
+                        selectedDestination = null;
+                        currentRoute = null;
+                        updateEstimate();
+                        return;
+                }
+
+                updatingFromMap = true;
+                destinationField.setText(formatCoordinate(coordinate));
+                updatingFromMap = false;
+                selectedDestination = new GeoPoint(coordinate.getLat(), coordinate.getLon());
+                calculateRoute();
+        }
+
+        private String formatCoordinate(org.openstreetmap.gui.jmapviewer.Coordinate coordinate) {
+                return String.format("Map pin: %.6f, %.6f", coordinate.getLat(), coordinate.getLon());
+        }
+
+        private void pickupTextChanged() {
+                if (!updatingFromMap) {
+                        selectedPickup = null;
+                        currentRoute = null;
+                }
+                updateEstimate();
+        }
+
+        private void destinationTextChanged() {
+                if (!updatingFromMap) {
+                        selectedDestination = null;
+                        currentRoute = null;
+                }
+                updateEstimate();
+        }
+
+        private void calculateRoute() {
+                String pickup = pickupField.getText();
+                String destination = destinationField.getText();
+                if (pickup == null || pickup.isBlank()) {
+                        showValidation("Please enter a pickup location or click the map.");
+                        pickupField.requestFocus();
+                        return;
+                }
+                if (destination == null || destination.isBlank()) {
+                        showValidation("Please enter a destination or click the map.");
+                        destinationField.requestFocus();
+                        return;
+                }
+                if (pickup.trim().equalsIgnoreCase(destination.trim())) {
+                        showValidation("Pickup and destination cannot be the same.");
+                        return;
+                }
+
+                final GeoPoint pickupSnapshot = selectedPickup;
+                final GeoPoint destinationSnapshot = selectedDestination;
+                routeInProgress = true;
+                routeButton.setEnabled(false);
+                routeButton.setText("Calculating route...");
+
+                new SwingWorker<RouteCalculation, Void>() {
+                        @Override
+                        protected RouteCalculation doInBackground() throws Exception {
+                                GeoPoint pickupPoint = pickupSnapshot == null
+                                        ? mapService.geocode(pickup.trim())
+                                        : pickupSnapshot;
+                                GeoPoint destinationPoint = destinationSnapshot == null
+                                        ? mapService.geocode(destination.trim())
+                                        : destinationSnapshot;
+                                return new RouteCalculation(pickupPoint, destinationPoint,
+                                        mapService.route(pickupPoint, destinationPoint));
+                        }
+
+                        @Override
+                        protected void done() {
+                                routeInProgress = false;
+                                routeButton.setEnabled(true);
+                                routeButton.setText("Search & Calculate Route");
+                                try {
+                                        RouteCalculation calculation = get();
+                                        selectedPickup = calculation.pickup();
+                                        selectedDestination = calculation.destination();
+                                        currentRoute = calculation.route();
+                                        updateEstimate();
+                                        displayRoute(calculation);
+                                } catch (Exception ex) {
+                                        currentRoute = null;
+                                        updateEstimate();
+                                        Throwable cause = ex.getCause() == null ? ex : ex.getCause();
+                                        showValidation(cause instanceof MapServiceException
+                                                ? cause.getMessage()
+                                                : "Unable to calculate a route right now. Please try again.");
+                                }
+                        }
+                }.execute();
+        }
+
+        private void displayRoute(RouteCalculation calculation) {
+                Component parent = getParent();
+                while (parent != null) {
+                        if (parent instanceof com.gomon.ui.user.DashboardHomePanel dashboard) {
+                                dashboard.getMapPanel().displayTrip(calculation.pickup(),
+                                                calculation.destination(), calculation.route());
+                                return;
+                        }
+                        parent = parent.getParent();
+                }
+        }
+
+        private record RouteCalculation(GeoPoint pickup, GeoPoint destination,
+                        RouteResult route) {
         }
 
         // =========================================================
@@ -737,21 +906,19 @@ public class BookRidePanel extends ShadowCard {
                         return;
                 }
 
-                // No GPS/geocoding service is connected to this form.
-                // Keep distance unknown instead of fabricating a route.
-                estimatedDistance = 0;
+                if (currentRoute == null) {
+                        estimatedDistance = 0;
+                        estimatedFare = 0;
+                        fareValue.setText("—");
+                        timeValue.setText("Search route first");
+                        return;
+                }
 
-                estimatedFare = rideService.estimateFare(
-                                vehicle,
-                                null);
-
-                fareValue.setText(
-                                String.format(
-                                                "৳%.2f",
-                                                estimatedFare));
-
-                timeValue.setText(
-                                "Distance unavailable");
+                estimatedDistance = currentRoute.distanceKm();
+                estimatedFare = rideService.estimateFare(vehicle, estimatedDistance);
+                fareValue.setText(String.format("৳%.2f", estimatedFare));
+                timeValue.setText(String.format("%.2f km · %.0f min",
+                                estimatedDistance, currentRoute.durationMinutes()));
         }
 
         // =========================================================
@@ -870,10 +1037,11 @@ public class BookRidePanel extends ShadowCard {
 
                 updateEstimate();
 
-                if (estimatedFare <= 0) {
+                if (currentRoute == null || estimatedFare <= 0
+                                || selectedPickup == null || selectedDestination == null) {
 
                         showValidation(
-                                        "Unable to calculate the estimated fare.");
+                                        "Search and calculate a valid road route before booking.");
 
                         return;
                 }
@@ -908,6 +1076,10 @@ public class BookRidePanel extends ShadowCard {
                 setBookingState(
                                 true);
 
+                final GeoPoint pickupPoint = selectedPickup;
+                final GeoPoint destinationPoint = selectedDestination;
+                final double distanceKm = currentRoute.distanceKm();
+
                 // =====================================================
                 // DATABASE OPERATION
                 // =====================================================
@@ -925,7 +1097,10 @@ public class BookRidePanel extends ShadowCard {
                                                 user.getId(),
                                                 pickup.trim(),
                                                 destination.trim(),
-                                                vehicle);
+                                                vehicle,
+                                                pickupPoint,
+                                                destinationPoint,
+                                                distanceKm);
                         }
 
                         @Override
@@ -1051,14 +1226,18 @@ public class BookRidePanel extends ShadowCard {
                                 + "Vehicle: "
                                 + vehicle
                                 + "\n"
-                                + "Distance: Not available (GPS/map not connected)"
+                                + "Distance: "
+                                + String.format("%.2f km", estimatedDistance)
                                 + "\n"
-                                + "Estimated Base Fare: "
+                                + "Estimated Fare: "
                                 + String.format(
                                                 "৳%.2f",
                                                 estimatedFare)
                                 + "\n"
-                                + "Estimated Time: Not available"
+                                + "Estimated Time: "
+                                + (currentRoute == null
+                                                ? "Unavailable"
+                                                : String.format("%.0f min", currentRoute.durationMinutes()))
                                 + "\n\n"
                                 + "Do you want to book this ride?";
         }
@@ -1125,6 +1304,12 @@ public class BookRidePanel extends ShadowCard {
 
                 estimatedDistance = 0;
 
+                selectedPickup = null;
+
+                selectedDestination = null;
+
+                currentRoute = null;
+
                 fareValue.setText(
                                 "৳0.00");
 
@@ -1143,6 +1328,9 @@ public class BookRidePanel extends ShadowCard {
 
                 bookButton.setEnabled(
                                 !booking);
+
+                routeButton.setEnabled(
+                                !booking && !routeInProgress);
 
                 if (booking) {
 

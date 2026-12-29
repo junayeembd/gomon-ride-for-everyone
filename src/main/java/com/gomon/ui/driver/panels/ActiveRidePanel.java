@@ -7,7 +7,11 @@ import javax.swing.border.EmptyBorder;
 import com.gomon.model.RideSummary;
 import com.gomon.model.User;
 import com.gomon.service.DriverRideService;
+import com.gomon.service.map.GeoPoint;
+import com.gomon.service.map.MapService;
+import com.gomon.service.map.RouteResult;
 import com.gomon.session.SessionManager;
+import com.gomon.ui.communication.ChatPanel;
 
 public class ActiveRidePanel extends JPanel {
 
@@ -21,10 +25,16 @@ public class ActiveRidePanel extends JPanel {
 
     private final DriverRideService rideService = new DriverRideService();
 
+    private final MapService mapService = new MapService();
+
     private JLabel liveTitle;
     private JLabel liveStatus;
     private JLabel liveMessage;
     private JPanel liveActions;
+
+    private RouteMapPanel routeMapPanel;
+
+    private ChatPanel chatPanel;
 
     public ActiveRidePanel() {
 
@@ -97,6 +107,15 @@ public class ActiveRidePanel extends JPanel {
         card.add(center, BorderLayout.CENTER);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
         root.add(card);
+
+        routeMapPanel = new RouteMapPanel();
+        routeMapPanel.setPreferredSize(new Dimension(760, 430));
+        routeMapPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        root.add(Box.createVerticalStrut(18));
+        root.add(routeMapPanel);
+        chatPanel = new ChatPanel();
+        root.add(Box.createVerticalStrut(18));
+        root.add(chatPanel);
         return root;
     }
 
@@ -331,16 +350,41 @@ public class ActiveRidePanel extends JPanel {
         liveStatus.setText("Loading");
         liveMessage.setText("Checking the database...");
         final int driverId = currentUser.getId();
-        new SwingWorker<RideSummary, Void>() {
+        new SwingWorker<ActiveRideData, Void>() {
             @Override
-            protected RideSummary doInBackground() {
-                return rideService.getActiveRide(driverId);
+            protected ActiveRideData doInBackground() {
+                RideSummary ride = rideService.getActiveRide(driverId);
+                if (ride == null || !hasCoordinates(ride)) {
+                    return new ActiveRideData(ride, null);
+                }
+                try {
+                    GeoPoint pickup = new GeoPoint(ride.getPickupLatitude(),
+                            ride.getPickupLongitude());
+                    GeoPoint drop = new GeoPoint(ride.getDropLatitude(),
+                            ride.getDropLongitude());
+                    return new ActiveRideData(ride, mapService.route(pickup, drop));
+                } catch (Exception ex) {
+                    return new ActiveRideData(ride, null);
+                }
             }
 
             @Override
             protected void done() {
                 try {
-                    renderRide(get(), null);
+                    ActiveRideData data = get();
+                    renderRide(data.ride(), null);
+                    if (data.route() != null) {
+                        routeMapPanel.displayTrip(
+                                new GeoPoint(data.ride().getPickupLatitude(),
+                                        data.ride().getPickupLongitude()),
+                                new GeoPoint(data.ride().getDropLatitude(),
+                                        data.ride().getDropLongitude()),
+                                data.route());
+                        routeMapPanel.setRouteInfo(data.ride().getPickupLocation(),
+                                data.ride().getDropLocation(),
+                                data.route().distanceKm(),
+                                data.route().durationMinutes());
+                    }
                 } catch (Exception e) {
                     renderRide(null, "Unable to load the active ride.");
                 }
@@ -351,6 +395,7 @@ public class ActiveRidePanel extends JPanel {
     private void renderRide(RideSummary ride, String errorMessage) {
         liveActions.removeAll();
         if (ride == null) {
+            chatPanel.setRide(null);
             liveTitle.setText("No Active Ride");
             liveStatus.setText("Waiting");
             liveMessage.setText(errorMessage == null
@@ -358,6 +403,7 @@ public class ActiveRidePanel extends JPanel {
                     : errorMessage);
             addRefreshButton();
         } else {
+            chatPanel.setRide(ride);
             liveTitle.setText("Ride #" + ride.getId());
             liveStatus.setText(formatStatus(ride.getRideStatus()));
             liveMessage.setText("Pickup: " + safe(ride.getPickupLocation())
@@ -370,6 +416,16 @@ public class ActiveRidePanel extends JPanel {
         liveActions.repaint();
         revalidate();
         repaint();
+    }
+
+    private boolean hasCoordinates(RideSummary ride) {
+        return ride.getPickupLatitude() != null
+                && ride.getPickupLongitude() != null
+                && ride.getDropLatitude() != null
+                && ride.getDropLongitude() != null;
+    }
+
+    private record ActiveRideData(RideSummary ride, RouteResult route) {
     }
 
     private void addRefreshButton() {

@@ -10,11 +10,17 @@ import javax.swing.border.EmptyBorder;
 import com.gomon.model.User;
 import com.gomon.session.SessionManager;
 import com.gomon.ui.components.AvatarButton;
+import com.gomon.ui.components.NotificationButton;
+import com.gomon.ui.communication.NotificationCenterController;
 
 public class DriverHeaderPanel extends JPanel {
 
     private JLabel dateLabel;
     private JLabel timeLabel;
+
+    private NotificationButton notificationButton;
+
+    private NotificationCenterController notificationCenter;
 
     private static final Color TEXT = new Color(30, 30, 30);
     private static final Color MUTED = new Color(120, 120, 120);
@@ -39,6 +45,9 @@ public class DriverHeaderPanel extends JPanel {
         add(
                 createHeaderCard(),
                 BorderLayout.CENTER);
+
+        notificationCenter = new NotificationCenterController(this, notificationButton);
+        notificationCenter.start();
 
         startClock();
     }
@@ -151,7 +160,10 @@ public class DriverHeaderPanel extends JPanel {
         // NOTIFICATION
         // -----------------------------------------------------
 
-        JPanel notification = createNotificationButton();
+        notificationButton = new NotificationButton();
+        notificationButton.setPreferredSize(new Dimension(48, 48));
+        notificationButton.addActionListener(e -> notificationCenter.showPopup());
+        JComponent notification = notificationButton;
 
         c.gridx = 0;
 
@@ -286,7 +298,7 @@ public class DriverHeaderPanel extends JPanel {
                 32);
 
         JLabel badge = new JLabel(
-                "3",
+                "0",
                 SwingConstants.CENTER);
 
         badge.setOpaque(true);
@@ -313,6 +325,7 @@ public class DriverHeaderPanel extends JPanel {
 
         panel.add(bell);
         panel.add(badge);
+        badge.setVisible(false);
 
         return panel;
     }

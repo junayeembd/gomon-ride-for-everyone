@@ -258,6 +258,20 @@ public class AccountDAO {
         return null;
     }
 
+    public String getAdminPermission(int accountId) {
+        String sql = "SELECT permission FROM admin_info WHERE account_id=? LIMIT 1";
+        try (Connection con = DatabaseConnection.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, accountId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("permission") : null;
+            }
+        } catch (Exception e) {
+            System.err.println("Unable to load admin permissions.");
+            return null;
+        }
+    }
+
     // =========================================================
     // USERNAME EXISTS
     // =========================================================

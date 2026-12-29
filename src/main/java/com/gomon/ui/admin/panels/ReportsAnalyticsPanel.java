@@ -681,8 +681,8 @@ public class ReportsAnalyticsPanel extends JPanel {
                     PreparedStatement ps = con.prepareStatement(
                             """
                                     SELECT COUNT(*)
-                                    FROM accounts
-                                    WHERE role='user'
+                                    FROM account
+                                    WHERE role='USER'
                                     """);
 
                     ResultSet rs = ps.executeQuery()) {
@@ -698,8 +698,8 @@ public class ReportsAnalyticsPanel extends JPanel {
                     PreparedStatement ps = con.prepareStatement(
                             """
                                     SELECT COUNT(*)
-                                    FROM accounts
-                                    WHERE role='driver'
+                                    FROM account
+                                    WHERE role='DRIVER'
                                     """);
 
                     ResultSet rs = ps.executeQuery()) {
@@ -730,11 +730,11 @@ public class ReportsAnalyticsPanel extends JPanel {
             try (
                     PreparedStatement ps = con.prepareStatement(
                             """
-                                    SELECT COALESCE(
-                                        SUM(amount), 0
-                                    )
-                                    FROM payments
-                                    WHERE payment_status='Completed'
+                                    SELECT COALESCE(SUM(
+                                        CASE WHEN ride_status='COMPLETED'
+                                             THEN COALESCE(NULLIF(final_fare, 0), estimated_fare, 0)
+                                             ELSE 0 END), 0)
+                                    FROM rides
                                     """);
 
                     ResultSet rs = ps.executeQuery()) {
@@ -923,11 +923,12 @@ public class ReportsAnalyticsPanel extends JPanel {
                 PreparedStatement ps = con.prepareStatement(
                         """
                                 SELECT
-                                    DATE(created_at) AS day,
-                                    SUM(amount) AS revenue
-                                FROM payments
-                                WHERE payment_status='Completed'
-                                GROUP BY DATE(created_at)
+                                    DATE(completed_at) AS day,
+                                    SUM(COALESCE(NULLIF(final_fare, 0), estimated_fare, 0)) AS revenue
+                                FROM rides
+                                WHERE ride_status='COMPLETED'
+                                  AND completed_at IS NOT NULL
+                                GROUP BY DATE(completed_at)
                                 ORDER BY day DESC
                                 LIMIT 7
                                 """);

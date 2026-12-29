@@ -1,11 +1,18 @@
 package com.gomon.ui.user.panels;
 
 import java.awt.BorderLayout;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -17,12 +24,22 @@ import javax.swing.border.EmptyBorder;
 
 import org.openstreetmap.gui.jmapviewer.JMapViewer;
 import org.openstreetmap.gui.jmapviewer.Coordinate;
+import org.openstreetmap.gui.jmapviewer.MapMarkerDot;
+import org.openstreetmap.gui.jmapviewer.MapPolygonImpl;
+import org.openstreetmap.gui.jmapviewer.OsmTileLoader;
 
+import com.gomon.service.map.GeoPoint;
+import com.gomon.service.map.DiskTileCache;
+import com.gomon.service.map.RouteResult;
 import com.gomon.ui.components.ShadowCard;
 
 public class MapPanel extends ShadowCard {
 
         private JMapViewer map;
+
+        private Consumer<Coordinate> selectionListener;
+
+        private JLabel routeInfo;
 
         // Default location: Dhaka
         private static final double DEFAULT_LATITUDE = 23.8103;
@@ -67,7 +84,7 @@ public class MapPanel extends ShadowCard {
                                                 Font.BOLD,
                                                 20));
 
-                JLabel status = new JLabel("● Online");
+                JLabel status = new JLabel("Map ready");
 
                 status.setFont(
                                 new Font(
@@ -93,7 +110,7 @@ public class MapPanel extends ShadowCard {
                 // MAP
                 // =========================================================
 
-                map = new JMapViewer();
+                map = new JMapViewer(new DiskTileCache());
 
                 map.setBorder(
                                 BorderFactory.createLineBorder(
@@ -116,6 +133,23 @@ public class MapPanel extends ShadowCard {
 
                 // Enable map controls
                 map.setScrollWrapEnabled(false);
+
+                OsmTileLoader tileLoader = new OsmTileLoader(map);
+                tileLoader.headers.put("User-Agent", mapUserAgent());
+                map.setTileLoader(tileLoader);
+
+                map.addMouseListener(new MouseAdapter() {
+                        @Override
+                        public void mouseClicked(MouseEvent event) {
+                                if (selectionListener != null && event.getButton() == MouseEvent.BUTTON1) {
+                                        org.openstreetmap.gui.jmapviewer.interfaces.ICoordinate point =
+                                                map.getPosition(event.getPoint());
+                                        if (point != null) {
+                                                selectionListener.accept(new Coordinate(point.getLat(), point.getLon()));
+                                        }
+                                }
+                        }
+                });
 
                 // =========================================================
                 // DEFAULT MAP LOCATION
@@ -159,7 +193,7 @@ public class MapPanel extends ShadowCard {
                                                 16));
 
                 JLabel location = new JLabel(
-                                "Current Location : Dhaka");
+                                "Map center: Dhaka (no live GPS)");
 
                 location.setFont(
                                 new Font(
@@ -169,6 +203,9 @@ public class MapPanel extends ShadowCard {
 
                 bottom.add(locationIcon);
                 bottom.add(location);
+                routeInfo = new JLabel("Route: select pickup and destination");
+                bottom.add(routeInfo);
+                bottom.add(new JLabel("© OpenStreetMap contributors"));
 
                 // =========================================================
                 // ROOT ADD
@@ -228,5 +265,49 @@ public class MapPanel extends ShadowCard {
                                 DEFAULT_LATITUDE,
                                 DEFAULT_LONGITUDE,
                                 12);
+        }
+
+        /** Enables explicit passenger map clicks for pickup/destination selection. */
+        public void setSelectionListener(Consumer<Coordinate> listener) {
+                this.selectionListener = listener;
+                map.setCursor(listener == null
+                        ? Cursor.getDefaultCursor()
+                        : Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+        }
+
+        /** Renders only provider-confirmed markers and route geometry. */
+        public void displayTrip(GeoPoint pickup, GeoPoint destination, RouteResult route) {
+                map.removeAllMapMarkers();
+                map.removeAllMapPolygons();
+
+                Coordinate pickupCoordinate = new Coordinate(pickup.latitude(), pickup.longitude());
+                Coordinate destinationCoordinate = new Coordinate(destination.latitude(), destination.longitude());
+                MapMarkerDot pickupMarker = new MapMarkerDot("Pickup", pickupCoordinate);
+                pickupMarker.setColor(new Color(22, 163, 74));
+                MapMarkerDot destinationMarker = new MapMarkerDot("Destination", destinationCoordinate);
+                destinationMarker.setColor(new Color(220, 38, 38));
+                map.addMapMarker(pickupMarker);
+                map.addMapMarker(destinationMarker);
+
+                List<Coordinate> points = new ArrayList<>();
+                for (GeoPoint point : route.geometry()) {
+                        points.add(new Coordinate(point.latitude(), point.longitude()));
+                }
+                MapPolygonImpl routeLine = new MapPolygonImpl(points);
+                routeLine.setColor(new Color(37, 99, 235));
+                routeLine.setStroke(new BasicStroke(4f));
+                map.addMapPolygon(routeLine);
+                map.setDisplayPosition(new Coordinate(
+                        (pickup.latitude() + destination.latitude()) / 2.0,
+                        (pickup.longitude() + destination.longitude()) / 2.0), 13);
+                if (routeInfo != null) {
+                        routeInfo.setText(String.format("Route: %.2f km · %.0f min",
+                                        route.distanceKm(), route.durationMinutes()));
+                }
+        }
+
+        private String mapUserAgent() {
+                return System.getProperty("gomon.map.userAgent",
+                        "GOMON-Ride-for-Everyone/1.0 (map integration)");
         }
 }

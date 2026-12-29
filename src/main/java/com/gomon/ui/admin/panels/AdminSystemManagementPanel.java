@@ -2,6 +2,8 @@ package com.gomon.ui.admin.panels;
 
 import com.gomon.dao.AccountDAO;
 import com.gomon.database.DatabaseConnection;
+import com.gomon.service.AdminAuthorizationService;
+import com.gomon.session.SessionManager;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -79,6 +81,16 @@ public class AdminSystemManagementPanel extends JPanel {
                 new BorderLayout());
 
         setBackground(BG);
+
+        if (!AdminAuthorizationService.isSuperAdmin(
+                SessionManager.getCurrentUser())) {
+            add(
+                    new UnsupportedFeaturePanel(
+                            "Admin & System",
+                            "Only SUPER_ADMIN may control administrator accounts."),
+                    BorderLayout.CENTER);
+            return;
+        }
 
         add(
                 createMainContent(),

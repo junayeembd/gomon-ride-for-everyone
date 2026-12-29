@@ -9,10 +9,37 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.JOptionPane;
+
+import com.gomon.service.AdminAuthorizationService;
+import com.gomon.session.SessionManager;
+import com.gomon.ui.admin.panels.AdminSystemManagementPanel;
+import com.gomon.ui.admin.panels.DriverManagementPanel;
+import com.gomon.ui.admin.panels.RideManagementPanel;
+import com.gomon.ui.admin.panels.ReportsAnalyticsPanel;
+import com.gomon.ui.admin.panels.SchemaTablePanel;
+import com.gomon.ui.admin.panels.UnsupportedFeaturePanel;
+import com.gomon.ui.admin.panels.UserManagementPanel;
+import com.gomon.ui.admin.panels.PaymentEarningsPanel;
+import com.gomon.ui.admin.panels.VehicleManagementPanel;
 
 public class SuperAdminDashboard extends JFrame {
 
+        private final JPanel contentPanel = new JPanel(new BorderLayout());
+        private JScrollPane contentScroll;
+
         public SuperAdminDashboard() {
+
+                if (!AdminAuthorizationService.isSuperAdmin(
+                        SessionManager.getCurrentUser())) {
+                        JOptionPane.showMessageDialog(
+                                null,
+                                "SUPER_ADMIN access is required.",
+                                "Access Denied",
+                                JOptionPane.ERROR_MESSAGE);
+                        dispose();
+                        return;
+                }
 
                 setTitle("GOMON - Super Admin Dashboard");
 
@@ -40,7 +67,7 @@ public class SuperAdminDashboard extends JFrame {
                 // SIDEBAR
                 // =====================================================
 
-                SuperAdminSidebarPanel sidebar = new SuperAdminSidebarPanel();
+                SuperAdminSidebarPanel sidebar = new SuperAdminSidebarPanel(this);
 
                 mainPanel.add(
                                 sidebar,
@@ -50,9 +77,10 @@ public class SuperAdminDashboard extends JFrame {
                 // HOME CONTENT
                 // =====================================================
 
-                SuperAdminDashboardHomePanel homePanel = new SuperAdminDashboardHomePanel();
+                contentPanel.setBackground(new Color(245, 247, 252));
+                contentPanel.add(new SuperAdminDashboardHomePanel(), BorderLayout.CENTER);
 
-                JScrollPane contentScroll = new JScrollPane(homePanel);
+                contentScroll = new JScrollPane(contentPanel);
 
                 contentScroll.setBorder(null);
 
@@ -81,6 +109,41 @@ public class SuperAdminDashboard extends JFrame {
                                         .getVerticalScrollBar()
                                         .setValue(0);
                 });
+        }
+
+        public void showDashboard() {
+                showPanel(new SuperAdminDashboardHomePanel());
+        }
+
+        public void showPanel(JPanel panel) {
+                contentPanel.removeAll();
+                contentPanel.add(panel, BorderLayout.CENTER);
+                contentPanel.revalidate();
+                contentPanel.repaint();
+                if (contentScroll != null) {
+                        contentScroll.getVerticalScrollBar().setValue(0);
+                }
+        }
+
+        public void openModule(String title) {
+                switch (title) {
+                        case "Admins", "Permissions" -> showPanel(new AdminSystemManagementPanel());
+                        case "Users" -> showPanel(new UserManagementPanel());
+                        case "Drivers" -> showPanel(new DriverManagementPanel());
+                        case "Rides", "Bookings" -> showPanel(new RideManagementPanel());
+                        case "Vehicles" -> showPanel(new VehicleManagementPanel());
+                        case "Payments" -> showPanel(new PaymentEarningsPanel());
+                        case "Earnings", "Reports & Analytics" -> showPanel(new ReportsAnalyticsPanel());
+                        case "Wallet & Transactions" -> showPanel(new UnsupportedFeaturePanel(
+                                        title, "No wallets table exists in the current schema."));
+                        case "Complaints" -> showPanel(new UnsupportedFeaturePanel(
+                                        title, "No complaint or support table exists in the current schema."));
+                        case "System Logs" -> showPanel(new UnsupportedFeaturePanel(
+                                        title, "No system logs table exists in the current schema."));
+                        case "Settings" -> showPanel(new UnsupportedFeaturePanel(
+                                        title, "Settings require a documented settings table."));
+                        default -> showDashboard();
+                }
         }
 
         public static void main(String[] args) {

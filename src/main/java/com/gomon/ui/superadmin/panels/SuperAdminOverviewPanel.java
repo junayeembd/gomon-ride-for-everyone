@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Cursor;
 
@@ -13,14 +14,19 @@ import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
+import javax.swing.SwingWorker;
 
+import com.gomon.dao.AdminDashboardDAO;
 import com.gomon.ui.components.ShadowCard;
 import com.gomon.ui.superadmin.SuperAdminHeaderPanel;
-import com.gomon.ui.superadmin.charts.RevenueChart;
-import com.gomon.ui.superadmin.charts.RidesOverviewChart;
-import com.gomon.ui.superadmin.charts.UserRoleChart;
 
 public class SuperAdminOverviewPanel extends JPanel {
+
+        private final AdminDashboardDAO dashboardDAO = new AdminDashboardDAO();
+        private JLabel usersValue;
+        private JLabel driversValue;
+        private JLabel ridesValue;
+        private JLabel earningsValue;
 
         public SuperAdminOverviewPanel() {
 
@@ -97,6 +103,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 Component.LEFT_ALIGNMENT);
 
                 add(quickActions);
+
+                loadStatistics();
         }
 
         // =========================================================
@@ -137,8 +145,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 createStatCard(
                                                 "👥",
                                                 "Total Users",
-                                                "12,458",
-                                                "↑ 325 this week",
+                                                "Loading...",
+                                                "Database-backed",
                                                 new Color(
                                                                 98,
                                                                 71,
@@ -152,8 +160,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 createStatCard(
                                                 "●",
                                                 "Total Drivers",
-                                                "3,245",
-                                                "↑ 120 this week",
+                                                "Loading...",
+                                                "Database-backed",
                                                 new Color(
                                                                 52,
                                                                 115,
@@ -167,8 +175,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 createStatCard(
                                                 "🚗",
                                                 "Total Rides",
-                                                "24,568",
-                                                "↑ 620 this week",
+                                                "Loading...",
+                                                "Database-backed",
                                                 new Color(
                                                                 39,
                                                                 174,
@@ -182,8 +190,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 createStatCard(
                                                 "৳",
                                                 "Total Earnings",
-                                                "৳ 8,562,450",
-                                                "↑ 12.6% this week",
+                                                "Loading...",
+                                                "Completed ride fares",
                                                 new Color(
                                                                 241,
                                                                 175,
@@ -197,8 +205,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 createStatCard(
                                                 "!",
                                                 "Total Complaints",
-                                                "156",
-                                                "↓ 18 this week",
+                                                "N/A",
+                                                "Unsupported: no table",
                                                 new Color(
                                                                 231,
                                                                 76,
@@ -317,8 +325,23 @@ public class SuperAdminOverviewPanel extends JPanel {
                                                 120,
                                                 130));
 
+                String displayedValue = switch (title) {
+                        case "Total Users", "Total Drivers", "Total Rides", "Total Earnings" -> "Loading...";
+                        case "Total Complaints" -> "N/A";
+                        default -> value;
+                };
                 JLabel valueLabel = new JLabel(
-                                value);
+                                displayedValue);
+
+                if ("Total Users".equals(title)) {
+                        usersValue = valueLabel;
+                } else if ("Total Drivers".equals(title)) {
+                        driversValue = valueLabel;
+                } else if ("Total Rides".equals(title)) {
+                        ridesValue = valueLabel;
+                } else if ("Total Earnings".equals(title)) {
+                        earningsValue = valueLabel;
+                }
 
                 valueLabel.setFont(
                                 new Font(
@@ -332,8 +355,11 @@ public class SuperAdminOverviewPanel extends JPanel {
                                                 30,
                                                 40));
 
+                String trendText = "Total Complaints".equals(title)
+                                ? "Unsupported: no table"
+                                : "Loaded from database";
                 JLabel trendLabel = new JLabel(
-                                trend);
+                                trendText);
 
                 trendLabel.setFont(
                                 new Font(
@@ -378,6 +404,31 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 BorderLayout.CENTER);
 
                 return card;
+        }
+
+        private void loadStatistics() {
+                new SwingWorker<AdminDashboardDAO.DashboardStats, Void>() {
+                        @Override
+                        protected AdminDashboardDAO.DashboardStats doInBackground() {
+                                return dashboardDAO.getStatistics();
+                        }
+
+                        @Override
+                        protected void done() {
+                                try {
+                                        AdminDashboardDAO.DashboardStats stats = get();
+                                        usersValue.setText(String.valueOf(stats.users()));
+                                        driversValue.setText(String.valueOf(stats.drivers()));
+                                        ridesValue.setText(String.valueOf(stats.totalRides()));
+                                        earningsValue.setText(String.format("৳ %.0f", stats.earnings()));
+                                } catch (Exception e) {
+                                        usersValue.setText("Unavailable");
+                                        driversValue.setText("Unavailable");
+                                        ridesValue.setText("Unavailable");
+                                        earningsValue.setText("Unavailable");
+                                }
+                        }
+                }.execute();
         }
 
         // =========================================================
@@ -464,9 +515,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 title,
                                 BorderLayout.NORTH);
 
-                RidesOverviewChart chart = new RidesOverviewChart();
-
-                chart.setOpaque(false);
+                JPanel chart = createUnavailableVisualization(
+                                "Ride trend requires a documented reporting query.");
 
                 root.add(
                                 chart,
@@ -524,9 +574,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 title,
                                 BorderLayout.NORTH);
 
-                UserRoleChart chart = new UserRoleChart();
-
-                chart.setOpaque(false);
+                JPanel chart = createUnavailableVisualization(
+                                "Role distribution is available in User Management.");
 
                 root.add(
                                 chart,
@@ -629,8 +678,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                 grid.add(
                                 createPendingCard(
                                                 "Driver Verification",
-                                                "12",
-                                                "Pending",
+                                                "N/A",
+                                                "No verification status column",
                                                 new Color(
                                                                 241,
                                                                 196,
@@ -639,8 +688,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                 grid.add(
                                 createPendingCard(
                                                 "Admin Requests",
-                                                "3",
-                                                "Pending",
+                                                "N/A",
+                                                "No request status column",
                                                 new Color(
                                                                 52,
                                                                 152,
@@ -649,8 +698,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                 grid.add(
                                 createPendingCard(
                                                 "Complaints",
-                                                "8",
-                                                "Unresolved",
+                                                "N/A",
+                                                "No complaints table",
                                                 new Color(
                                                                 231,
                                                                 76,
@@ -659,8 +708,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                 grid.add(
                                 createPendingCard(
                                                 "Refund Requests",
-                                                "5",
-                                                "Pending",
+                                                "N/A",
+                                                "No refund table",
                                                 new Color(
                                                                 39,
                                                                 174,
@@ -812,9 +861,8 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 title,
                                 BorderLayout.NORTH);
 
-                RevenueChart chart = new RevenueChart();
-
-                chart.setOpaque(false);
+                JPanel chart = createUnavailableVisualization(
+                                "Open Reports & Analytics for database-backed revenue data.");
 
                 root.add(
                                 chart,
@@ -825,6 +873,16 @@ public class SuperAdminOverviewPanel extends JPanel {
                                 BorderLayout.CENTER);
 
                 return card;
+        }
+
+        private JPanel createUnavailableVisualization(String message) {
+                JPanel panel = new JPanel(new GridBagLayout());
+                panel.setOpaque(false);
+                JLabel label = new JLabel(message);
+                label.setForeground(new Color(110, 110, 125));
+                label.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+                panel.add(label);
+                return panel;
         }
 
         // =========================================================

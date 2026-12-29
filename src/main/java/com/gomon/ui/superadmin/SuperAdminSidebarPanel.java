@@ -18,6 +18,8 @@ import javax.swing.JScrollPane;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.border.EmptyBorder;
 
+import com.gomon.session.SessionManager;
+
 public class SuperAdminSidebarPanel extends JPanel {
 
         private static final Color SIDEBAR = new Color(18, 16, 70);
@@ -26,7 +28,16 @@ public class SuperAdminSidebarPanel extends JPanel {
 
         private static final Color HOVER = new Color(43, 39, 105);
 
+        private final SuperAdminDashboard dashboard;
+
         public SuperAdminSidebarPanel() {
+
+                this(null);
+        }
+
+        public SuperAdminSidebarPanel(SuperAdminDashboard dashboard) {
+
+                this.dashboard = dashboard;
 
                 setPreferredSize(
                                 new Dimension(268, 0));
@@ -483,6 +494,16 @@ public class SuperAdminSidebarPanel extends JPanel {
                                         }
                                 });
 
+                button.addActionListener(e -> {
+                        if (dashboard != null) {
+                                if ("Dashboard".equals(title)) {
+                                        dashboard.showDashboard();
+                                } else {
+                                        dashboard.openModule(title);
+                                }
+                        }
+                });
+
                 return button;
         }
 
@@ -602,6 +623,21 @@ public class SuperAdminSidebarPanel extends JPanel {
                                                                 SIDEBAR);
                                         }
                                 });
+
+                if ("Logout".equals(title)) {
+                        button.addActionListener(e -> {
+                                SessionManager.logout();
+                                if (dashboard != null) {
+                                        dashboard.dispose();
+                                }
+                        });
+                } else if ("System Settings".equals(title)) {
+                        button.addActionListener(e -> {
+                                if (dashboard != null) {
+                                        dashboard.openModule("Settings");
+                                }
+                        });
+                }
 
                 return button;
         }

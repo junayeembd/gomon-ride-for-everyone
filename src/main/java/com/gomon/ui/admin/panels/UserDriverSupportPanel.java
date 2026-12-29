@@ -67,10 +67,10 @@ public class UserDriverSupportPanel extends JPanel {
         setBackground(BG);
 
         add(
-                createMainContent(),
+                new UnsupportedFeaturePanel(
+                        "User & Driver Support",
+                        "The current schema does not contain a support_tickets table."),
                 BorderLayout.CENTER);
-
-        loadSupportTickets();
     }
 
     // =====================================================

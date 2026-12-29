@@ -1,6 +1,7 @@
 package com.gomon.service;
 
 import com.gomon.dao.RideDAO;
+import com.gomon.service.map.GeoPoint;
 
 import java.util.Locale;
 
@@ -56,13 +57,41 @@ public class RideService {
                 destination,
                 vehicleType);
 
-        double estimatedFare = estimateFare(vehicleType, null);
+        throw new IllegalArgumentException(
+                "A verified road route is required before booking.");
+    }
 
+    /**
+     * Books a ride only after the map provider has supplied both coordinates
+     * and a road distance. The fare rules remain centralized in this service.
+     */
+    public int bookRide(
+            int userId,
+            String pickupLocation,
+            String destination,
+            String vehicleType,
+            GeoPoint pickup,
+            GeoPoint drop,
+            double distanceKm) {
+
+        validateBooking(userId, pickupLocation, destination, vehicleType);
+        if (pickup == null || drop == null || !Double.isFinite(distanceKm)
+                || distanceKm <= 0) {
+            throw new IllegalArgumentException(
+                    "A verified route is required before booking.");
+        }
+
+        double estimatedFare = estimateFare(vehicleType, distanceKm);
         return rideDAO.createRideIfNoActiveRide(
                 userId,
                 pickupLocation.trim(),
                 destination.trim(),
                 vehicleType.trim(),
+                pickup.latitude(),
+                pickup.longitude(),
+                drop.latitude(),
+                drop.longitude(),
+                distanceKm,
                 estimatedFare);
     }
 

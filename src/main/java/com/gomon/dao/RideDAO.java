@@ -651,53 +651,64 @@ public class RideDAO {
     // CANCEL RIDE
     // =========================================================
 
-    public boolean cancelRide(
-            int rideId,
-            int userId) {
-
-        String sql = """
-                UPDATE rides
-
-                SET
-                    ride_status = 'CANCELLED',
-                    cancelled_at = CURRENT_TIMESTAMP
-
-                WHERE id = ?
-
-                  AND user_account_id = ?
-
-                  AND ride_status IN (
-                      'REQUESTED',
-                      'ACCEPTED',
-                      'DRIVER_ON_WAY'
-                  )
+    public boolean cancelRide(int rideId, int userId) {
+        String lockSql = """
+                SELECT driver_account_id, ride_status
+                FROM rides
+                WHERE id = ? AND user_account_id = ?
+                FOR UPDATE
                 """;
-
+        String updateSql = """
+                UPDATE rides
+                SET ride_status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND user_account_id = ?
+                  AND ride_status IN ('REQUESTED', 'ACCEPTED', 'DRIVER_ON_WAY')
+                """;
         try (Connection con = DatabaseConnection.getConnection()) {
-
-            if (con == null) {
+            if (con == null) return false;
+            boolean originalAutoCommit = con.getAutoCommit();
+            try {
+                con.setAutoCommit(false);
+                int driverId;
+                String status;
+                try (PreparedStatement ps = con.prepareStatement(lockSql)) {
+                    ps.setInt(1, rideId);
+                    ps.setInt(2, userId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) { con.rollback(); return false; }
+                        driverId = rs.getInt("driver_account_id");
+                        status = rs.getString("ride_status");
+                    }
+                }
+                if (!"REQUESTED".equalsIgnoreCase(status)
+                        && !"ACCEPTED".equalsIgnoreCase(status)
+                        && !"DRIVER_ON_WAY".equalsIgnoreCase(status)) {
+                    con.rollback();
+                    return false;
+                }
+                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                    ps.setInt(1, rideId);
+                    ps.setInt(2, userId);
+                    if (ps.executeUpdate() != 1) { con.rollback(); return false; }
+                }
+                if (driverId > 0) {
+                    new NotificationDAO().insertNotification(con, driverId, "RIDE",
+                            "Ride cancelled", "The passenger cancelled ride #" + rideId + ".",
+                            "RIDE", rideId);
+                }
+                con.commit();
+                return true;
+            } catch (SQLException e) {
+                try { con.rollback(); } catch (SQLException ignored) { }
+                System.err.println("Unable to cancel ride.");
                 return false;
+            } finally {
+                try { con.setAutoCommit(originalAutoCommit); } catch (SQLException ignored) { }
             }
-
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
-
-                ps.setInt(
-                        1,
-                        rideId);
-
-                ps.setInt(
-                        2,
-                        userId);
-
-                return ps.executeUpdate() > 0;
-            }
-
-        } catch (Exception e) {
-
-            e.printStackTrace();
+        } catch (SQLException e) {
+            System.err.println("Unable to cancel ride.");
+            return false;
         }
-
-        return false;
     }
 
     // =========================================================
@@ -787,6 +798,10 @@ public class RideDAO {
                     COALESCE(NULLIF(r.final_fare, 0), r.estimated_fare, 0) AS fare,
                     r.final_fare,
                     r.distance,
+                    r.pickup_latitude,
+                    r.pickup_longitude,
+                    r.drop_latitude,
+                    r.drop_longitude,
                     r.ride_status,
                     r.requested_at,
                     a.full_name AS passenger_name,
@@ -845,7 +860,7 @@ public class RideDAO {
                 FOR UPDATE
                 """;
         String rideSql = """
-                SELECT id, vehicle_type, ride_status, driver_account_id
+                SELECT id, user_account_id, vehicle_type, ride_status, driver_account_id
                 FROM rides
                 WHERE id = ?
                 FOR UPDATE
@@ -891,6 +906,7 @@ public class RideDAO {
                     }
                 }
 
+                int passengerId;
                 String requestedVehicle;
                 String status;
                 try (PreparedStatement ps = con.prepareStatement(rideSql)) {
@@ -900,6 +916,7 @@ public class RideDAO {
                             con.rollback();
                             return 0;
                         }
+                        passengerId = rs.getInt("user_account_id");
                         requestedVehicle = rs.getString("vehicle_type");
                         status = rs.getString("ride_status");
                     }
@@ -924,6 +941,14 @@ public class RideDAO {
                     }
                 }
 
+                NotificationDAO notificationDAO = new NotificationDAO();
+                notificationDAO.insertNotification(con, passengerId, "RIDE",
+                        "Driver assigned", "A driver has accepted ride #" + rideId + ".",
+                        "RIDE", rideId);
+                notificationDAO.insertNotification(con, driverId, "RIDE",
+                        "Ride assigned", "Ride #" + rideId + " has been assigned to you.",
+                        "RIDE", rideId);
+
                 con.commit();
                 return 1;
             } catch (SQLException e) {
@@ -941,6 +966,122 @@ public class RideDAO {
             }
         } catch (SQLException e) {
             System.err.println("Unable to accept driver ride.");
+            return -1;
+        }
+    }
+
+    /**
+     * Creates a ride with coordinates and a provider-confirmed road distance.
+     * The account lock, active-ride check and insert are one transaction.
+     */
+    public int createRideIfNoActiveRide(
+            int userId,
+            String pickupLocation,
+            String destination,
+            String vehicleType,
+            double pickupLatitude,
+            double pickupLongitude,
+            double dropLatitude,
+            double dropLongitude,
+            double distanceKm,
+            double estimatedFare) {
+
+        String accountLockSql = """
+                SELECT id
+                FROM account
+                WHERE id = ?
+                FOR UPDATE
+                """;
+        String activeRideSql = """
+                SELECT id
+                FROM rides
+                WHERE user_account_id = ?
+                  AND ride_status IN ('REQUESTED', 'ACCEPTED', 'DRIVER_ON_WAY', 'STARTED')
+                LIMIT 1
+                """;
+        String insertSql = """
+                INSERT INTO rides (
+                    user_account_id,
+                    pickup_location,
+                    drop_location,
+                    pickup_latitude,
+                    pickup_longitude,
+                    drop_latitude,
+                    drop_longitude,
+                    vehicle_type,
+                    distance,
+                    estimated_fare,
+                    ride_status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED')
+                """;
+
+        try (Connection con = DatabaseConnection.getConnection()) {
+            if (con == null) {
+                return -1;
+            }
+            boolean originalAutoCommit = con.getAutoCommit();
+            try {
+                con.setAutoCommit(false);
+                try (PreparedStatement ps = con.prepareStatement(accountLockSql)) {
+                    ps.setInt(1, userId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            con.rollback();
+                            return -1;
+                        }
+                    }
+                }
+                try (PreparedStatement ps = con.prepareStatement(activeRideSql)) {
+                    ps.setInt(1, userId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            con.rollback();
+                            return -2;
+                        }
+                    }
+                }
+                int rideId;
+                try (PreparedStatement ps = con.prepareStatement(
+                        insertSql, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setInt(1, userId);
+                    ps.setString(2, pickupLocation);
+                    ps.setString(3, destination);
+                    ps.setDouble(4, pickupLatitude);
+                    ps.setDouble(5, pickupLongitude);
+                    ps.setDouble(6, dropLatitude);
+                    ps.setDouble(7, dropLongitude);
+                    ps.setString(8, vehicleType);
+                    ps.setDouble(9, distanceKm);
+                    ps.setDouble(10, estimatedFare);
+                    if (ps.executeUpdate() == 0) {
+                        con.rollback();
+                        return -1;
+                    }
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (!keys.next()) {
+                            con.rollback();
+                            return -1;
+                        }
+                        rideId = keys.getInt(1);
+                    }
+                }
+                con.commit();
+                return rideId;
+            } catch (SQLException e) {
+                try {
+                    con.rollback();
+                } catch (SQLException ignored) {
+                }
+                System.err.println("Unable to create passenger ride with route.");
+                return -1;
+            } finally {
+                try {
+                    con.setAutoCommit(originalAutoCommit);
+                } catch (SQLException ignored) {
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Unable to create passenger ride with route.");
             return -1;
         }
     }
@@ -967,7 +1108,7 @@ public class RideDAO {
                 FOR UPDATE
                 """;
         String rideSql = """
-                SELECT ride_status
+                SELECT user_account_id, ride_status
                 FROM rides
                 WHERE id = ?
                   AND driver_account_id = ?
@@ -993,6 +1134,7 @@ public class RideDAO {
                     }
                 }
 
+                int passengerId;
                 try (PreparedStatement ps = con.prepareStatement(rideSql)) {
                     ps.setInt(1, rideId);
                     ps.setInt(2, driverId);
@@ -1002,6 +1144,7 @@ public class RideDAO {
                             con.rollback();
                             return 0;
                         }
+                        passengerId = rs.getInt("user_account_id");
                     }
                 }
 
@@ -1013,6 +1156,15 @@ public class RideDAO {
                         return 0;
                     }
                 }
+                String title = switch (nextStatus.toUpperCase()) {
+                    case "DRIVER_ON_WAY" -> "Driver is on the way";
+                    case "STARTED" -> "Ride started";
+                    case "COMPLETED" -> "Ride completed";
+                    default -> "Ride status updated";
+                };
+                new NotificationDAO().insertNotification(con, passengerId, "RIDE",
+                        title, "Ride #" + rideId + " is now " + nextStatus.replace('_', ' ').toLowerCase() + ".",
+                        "RIDE", rideId);
                 con.commit();
                 return 1;
             } catch (SQLException e) {
@@ -1031,6 +1183,64 @@ public class RideDAO {
         } catch (SQLException e) {
             System.err.println("Unable to update driver ride status.");
             return -1;
+        }
+    }
+
+    /**
+     * Adds status notifications for an administrative status change. The
+     * administrative ride update is owned by the admin panel, so this method
+     * only reads the ride participants and inserts notifications in its own
+     * short transaction.
+     */
+    public boolean notifyRideStatusChange(int rideId, String status) {
+        String selectSql = """
+                SELECT user_account_id, driver_account_id
+                FROM rides WHERE id = ?
+                """;
+        String title = switch (status == null ? "" : status.toUpperCase()) {
+            case "ACCEPTED" -> "Ride accepted";
+            case "DRIVER_ON_WAY" -> "Driver is on the way";
+            case "STARTED" -> "Ride started";
+            case "COMPLETED" -> "Ride completed";
+            case "CANCELLED" -> "Ride cancelled";
+            default -> "Ride status updated";
+        };
+        String message = "Ride #" + rideId + " is now "
+                + (status == null ? "updated" : status.replace('_', ' ').toLowerCase()) + ".";
+        try (Connection con = DatabaseConnection.getConnection()) {
+            if (con == null) return false;
+            boolean originalAutoCommit = con.getAutoCommit();
+            try {
+                con.setAutoCommit(false);
+                int passengerId;
+                int driverId;
+                try (PreparedStatement ps = con.prepareStatement(selectSql)) {
+                    ps.setInt(1, rideId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) { con.rollback(); return false; }
+                        passengerId = rs.getInt("user_account_id");
+                        driverId = rs.getInt("driver_account_id");
+                    }
+                }
+                NotificationDAO dao = new NotificationDAO();
+                if (passengerId > 0) {
+                    dao.insertNotification(con, passengerId, "RIDE", title, message, "RIDE", rideId);
+                }
+                if (driverId > 0 && "CANCELLED".equalsIgnoreCase(status)) {
+                    dao.insertNotification(con, driverId, "RIDE", title, message, "RIDE", rideId);
+                }
+                con.commit();
+                return true;
+            } catch (SQLException e) {
+                try { con.rollback(); } catch (SQLException ignored) { }
+                System.err.println("Unable to create ride status notifications.");
+                return false;
+            } finally {
+                try { con.setAutoCommit(originalAutoCommit); } catch (SQLException ignored) { }
+            }
+        } catch (SQLException e) {
+            System.err.println("Unable to create ride status notifications.");
+            return false;
         }
     }
 
@@ -1084,7 +1294,8 @@ public class RideDAO {
     private String driverRideSelectSql() {
         return "SELECT r.id, r.pickup_location, r.drop_location, r.vehicle_type, "
                 + "COALESCE(NULLIF(r.final_fare, 0), r.estimated_fare, 0) AS fare, "
-                + "r.final_fare, r.distance, r.ride_status, r.requested_at, "
+                + "r.final_fare, r.distance, r.pickup_latitude, r.pickup_longitude, "
+                + "r.drop_latitude, r.drop_longitude, r.ride_status, r.requested_at, "
                 + "r.accepted_at, r.started_at, r.completed_at, "
                 + "a.full_name AS passenger_name, a.phone AS passenger_phone "
                 + "FROM rides r JOIN account a ON a.id = r.user_account_id";
@@ -1106,7 +1317,7 @@ public class RideDAO {
     }
 
     private RideSummary mapDriverRideSummary(ResultSet rs) throws SQLException {
-        return new RideSummary(
+        RideSummary summary = new RideSummary(
                 rs.getInt("id"),
                 rs.getString("pickup_location"),
                 rs.getString("drop_location"),
@@ -1121,6 +1332,16 @@ public class RideDAO {
                 toLocalDateTime(rs.getTimestamp("accepted_at")),
                 toLocalDateTime(rs.getTimestamp("started_at")),
                 toLocalDateTime(rs.getTimestamp("completed_at")));
+        summary.setCoordinates(nullableDouble(rs, "pickup_latitude"),
+                nullableDouble(rs, "pickup_longitude"),
+                nullableDouble(rs, "drop_latitude"),
+                nullableDouble(rs, "drop_longitude"));
+        return summary;
+    }
+
+    private Double nullableDouble(ResultSet rs, String column) throws SQLException {
+        double value = rs.getDouble(column);
+        return rs.wasNull() ? null : value;
     }
 
     private LocalDateTime toLocalDateTime(Timestamp timestamp) {

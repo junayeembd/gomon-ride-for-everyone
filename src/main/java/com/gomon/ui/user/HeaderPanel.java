@@ -22,10 +22,13 @@ import com.gomon.ui.auth.LoginPage;
 import com.gomon.ui.components.AvatarButton;
 import com.gomon.ui.components.NotificationButton;
 import com.gomon.ui.components.RoundedSearchField;
+import com.gomon.ui.communication.NotificationCenterController;
 
 public class HeaderPanel extends JPanel {
 
         private NotificationButton notificationButton;
+
+        private NotificationCenterController notificationCenter;
 
         private JLabel nameLabel;
 
@@ -66,6 +69,9 @@ public class HeaderPanel extends JPanel {
                 add(
                                 createProfilePanel(),
                                 BorderLayout.EAST);
+
+                notificationCenter = new NotificationCenterController(this, notificationButton);
+                notificationCenter.start();
 
                 refreshUser();
         }
@@ -114,7 +120,7 @@ public class HeaderPanel extends JPanel {
                 // NOTIFICATION
                 // =====================================================
 
-                notificationButton = new NotificationButton(3);
+                notificationButton = new NotificationButton();
 
                 notificationButton.setPreferredSize(
                                 new Dimension(
@@ -212,6 +218,12 @@ public class HeaderPanel extends JPanel {
         // =========================================================
 
         private void showNotificationPopup() {
+                notificationCenter.showPopup();
+        }
+
+        /* Legacy static popup retained only as commented reference; all
+           displayed notifications now come from the database. */
+        private void showStaticNotificationPopup() {
 
                 JPopupMenu popup = new JPopupMenu();
 

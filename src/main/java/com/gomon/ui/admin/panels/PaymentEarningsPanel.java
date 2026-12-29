@@ -47,10 +47,8 @@ public class PaymentEarningsPanel extends JPanel {
         setBackground(BG);
 
         add(
-                createContent(),
+                new PaymentManagementPanel(),
                 BorderLayout.CENTER);
-
-        loadPayments();
     }
 
     // =====================================================

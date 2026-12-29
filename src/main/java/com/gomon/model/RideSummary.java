@@ -36,6 +36,14 @@ public class RideSummary {
 
     private LocalDateTime completedAt;
 
+    private Double pickupLatitude;
+
+    private Double pickupLongitude;
+
+    private Double dropLatitude;
+
+    private Double dropLongitude;
+
     // =========================================================
     // CONSTRUCTOR
     // =========================================================
@@ -156,6 +164,30 @@ public class RideSummary {
 
     public LocalDateTime getCompletedAt() {
         return completedAt;
+    }
+
+    public Double getPickupLatitude() {
+        return pickupLatitude;
+    }
+
+    public Double getPickupLongitude() {
+        return pickupLongitude;
+    }
+
+    public Double getDropLatitude() {
+        return dropLatitude;
+    }
+
+    public Double getDropLongitude() {
+        return dropLongitude;
+    }
+
+    public void setCoordinates(Double pickupLatitude, Double pickupLongitude,
+            Double dropLatitude, Double dropLongitude) {
+        this.pickupLatitude = pickupLatitude;
+        this.pickupLongitude = pickupLongitude;
+        this.dropLatitude = dropLatitude;
+        this.dropLongitude = dropLongitude;
     }
 
     // =========================================================
